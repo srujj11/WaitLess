@@ -47,7 +47,9 @@ describe("TokenPage", () => {
 
     expect(await screen.findByText("A-004")).toBeInTheDocument();
     expect(screen.getByText("You're next")).toBeInTheDocument();
-    expect(window.localStorage.getItem("waitless_active_token")).toBe("tok_1");
+    await waitFor(() => {
+      expect(window.localStorage.getItem("waitless_active_token")).toBe("tok_1");
+    });
   });
 
   it("shows counter alert when CALLED and clears storage when COMPLETED", async () => {

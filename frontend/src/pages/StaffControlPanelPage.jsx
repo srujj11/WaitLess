@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   callNextToken,
@@ -13,6 +13,7 @@ import { Card } from "../components/Card";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
 import { StatusBadge } from "../components/StatusBadge";
+import { SummaryStrip } from "../components/SummaryStrip";
 import { useStaffQueue } from "../hooks/useStaffQueue";
 import { formatMinutesSince } from "../utils/timeFormat";
 
@@ -33,6 +34,7 @@ export function StaffControlPanelPage() {
     queue,
     tokens,
     waitingOrder,
+    summary,
     loading,
     error,
     connectionMode,
@@ -71,22 +73,43 @@ export function StaffControlPanelPage() {
     [refresh]
   );
 
+  const shortcutRef = useRef({
+    canCallNext: false,
+    canComplete: false,
+    activeToken: null,
+    runAction: null,
+    queueId,
+    getAuthHeaders,
+  });
+  shortcutRef.current = {
+    canCallNext,
+    canComplete,
+    activeToken,
+    runAction,
+    queueId,
+    getAuthHeaders,
+  };
+
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTypingTarget(event.target)) return;
+      const current = shortcutRef.current;
       const key = event.key.toLowerCase();
-      if (key === "n" && canCallNext) {
+      if (key === "n" && current.canCallNext) {
         event.preventDefault();
-        runAction(() => callNextToken(queueId, getAuthHeaders()));
-      } else if (key === "c" && canComplete && activeToken) {
+        current.runAction(() =>
+          callNextToken(current.queueId, current.getAuthHeaders())
+        );
+      } else if (key === "c" && current.canComplete && current.activeToken) {
         event.preventDefault();
-        runAction(() => completeToken(activeToken.tokenId, getAuthHeaders()));
+        const tid = current.activeToken.tokenId;
+        current.runAction(() => completeToken(tid, current.getAuthHeaders()));
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeToken, canCallNext, canComplete, getAuthHeaders, queueId, runAction]);
+  }, []);
 
   if (loading && !queue) {
     return <Spinner label="Loading control panel..." />;
@@ -132,6 +155,8 @@ export function StaffControlPanelPage() {
           onRetry={refresh}
         />
       )}
+
+      <SummaryStrip summary={summary} />
 
       <Card className="stack-md">
         <div className="row-between">

@@ -125,4 +125,20 @@ describe("StaffControlPanelPage", () => {
       await screen.findByText("Someone else already updated this token.")
     ).toBeInTheDocument();
   });
+
+  it("renders daily summary strip metrics from mocked API data", async () => {
+    mockPanelData({ tokens: [], waitingOrder: [] });
+    renderPanel();
+
+    const summaryRegion = await screen.findByRole("region", {
+      name: "Today summary",
+    });
+    expect(summaryRegion).toHaveTextContent("Served today");
+    expect(summaryRegion).toHaveTextContent("2");
+    expect(summaryRegion).toHaveTextContent("Waiting now");
+    expect(summaryRegion).toHaveTextContent("Skipped");
+    expect(summaryRegion).toHaveTextContent("1");
+    expect(summaryRegion).toHaveTextContent("Cancelled");
+    expect(summaryRegion).toHaveTextContent("4.5m");
+  });
 });
