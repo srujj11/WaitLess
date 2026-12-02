@@ -97,3 +97,21 @@ Staff members need a private control desk to create queues, open/pause/close the
 ### Where to find it in the code
 - `backend/src/waitless/handlers/staff.py` — `route_staff_request()` and `lambda_handler()`.
 - `backend/tests/test_staff_handlers.py` — tests covering all 10 routes, `401` unauthenticated, `403` wrong owner, and `409` invalid transitions.
+
+## Part 2.6 — Local dev server
+### What we built (in simple words)
+To build and test the frontend without creating any AWS account yet, we built a lightweight local API server (`backend/dev_server.py`) using only Python's built-in `http.server`. When you run `npm run dev:backend`, it starts on `http://localhost:8000`, creates a demo clinic queue (`demo-clinic`) with 3 starter tokens, and forwards every browser request into our real Lambda handlers.
+
+### How it works, step by step
+1. `dev_server.py` defaults to `STORAGE_BACKEND=memory`, `AUTH_MODE=dev`, and `CORS_ORIGIN=http://localhost:5173`.
+2. `--seed` runs `seed_demo_data()` to create `demo-clinic` ("City Clinic — Dr. Rao", owner `dev-staff-1`) with tokens `A-001`, `A-002`, and priority `A-003`.
+3. `WaitLessRequestHandler` wraps each HTTP request into an API Gateway v2 event dictionary and passes it to `public_handler` or `staff_handler`—exercising the exact same code that runs on AWS Lambda.
+
+### Words you should know
+- **API Gateway event adapter** — translating a standard HTTP request (`method`, `path`, `headers`, `body`) into the JSON shape AWS Lambda expects.
+- **Seed data** — sample starting records loaded automatically in dev mode so you can test right away without creating a queue manually every time.
+
+### Where to find it in the code
+- `backend/dev_server.py` — local `ThreadingHTTPServer` and `seed_demo_data()`.
+- `package.json` — `npm run dev:backend` shortcut running `dev_server.py --seed`.
+- `backend/tests/test_dev_server.py` — live HTTP integration test against `dev_server.py`.
