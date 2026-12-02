@@ -1,12 +1,19 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
+import { getActiveTokenId } from "../utils/activeTokenStorage";
 
 export function Home() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [queueCode, setQueueCode] = useState("");
   const [error, setError] = useState("");
+
+  const activeTokenId = getActiveTokenId();
+  if (activeTokenId && searchParams.get("stay") !== "1") {
+    return <Navigate to={`/t/${encodeURIComponent(activeTokenId)}`} replace />;
+  }
 
   function handleSubmit(event) {
     event.preventDefault();

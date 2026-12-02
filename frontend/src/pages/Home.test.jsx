@@ -4,6 +4,10 @@ import App from "../App";
 import { Home } from "./Home";
 
 describe("Home page", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
   it("renders the WaitLess heading and description", () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
