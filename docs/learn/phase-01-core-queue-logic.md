@@ -76,3 +76,21 @@ This is what happens when a visitor walks up (or scans a QR code) and asks for a
 ### Where to find it in the code
 - `backend/src/waitless/domain/service.py` — `QueueService.join_queue` and input validators.
 - `backend/tests/test_join_queue.py` — tests for numbering, midnight reset, paused/closed/full errors, and validation.
+
+## Part 1.5 — Staff actions and the state machine
+### What we built (in simple words)
+Think of traffic lights: green cannot jump straight to red without yellow, and a doctor's room only sees one patient at a time. We wrote a strict rulebook (`ALLOWED_TRANSITIONS`) for how a token moves through `WAITING → CALLED → SERVING → COMPLETED` (plus `SKIPPED`, `recall`, and `CANCELLED`), and added all six staff/visitor actions to `QueueService`.
+
+### How it works, step by step
+1. `ALLOWED_TRANSITIONS` defines every legal move; anything else raises `InvalidTransitionError`.
+2. `_ensure_no_active_token()` checks that no token in the queue is already `CALLED` or `SERVING` before `call_next` or `recall` brings up the next person.
+3. `_transition()` checks the rulebook, records timestamps (`called_at`, `started_at`, `completed_at`), and passes `expected_status` to `repo.save_token()` so two simultaneous clicks cannot overwrite each other silently.
+4. Every staff action checks `queue.owner_id == owner_id`, blocking strangers with `ForbiddenError`.
+
+### Words you should know
+- **State machine** — a diagram/table of allowed states and legal arrows between them so objects can never enter impossible states.
+- **Conditional write (`expected_status`)** — telling storage "save this change ONLY if the status hasn't changed since I read it."
+
+### Where to find it in the code
+- `backend/src/waitless/domain/service.py` — `ALLOWED_TRANSITIONS`, `call_next`, `start_serving`, `complete`, `skip`, `recall`, `cancel`.
+- `backend/tests/test_state_machine.py` — table-driven tests for every valid and invalid transition.
