@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 4 complete (ready for Phase 5)
+**Current:** Phase 5, Part 5.0 (waiting on AWS account, billing alarm & CLI setup)
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -102,7 +102,7 @@
 - [ ] 10.7 Final explanation and graduation
 
 ## Notes / blockers
-- None yet.
+- Waiting for Part 5.0 USER ACTION: AWS account + root MFA + billing budget/alarm + deploy IAM identity + AWS CLI v2 + AWS SAM CLI configured in `ap-south-1`.
 
 ## Decisions that changed from the plan
 - Project named **WaitLess** (package `waitless`); phase guide files live in `docs/`.
