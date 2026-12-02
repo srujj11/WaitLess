@@ -73,3 +73,10 @@ class RepositoryContractTests:
         stale_update = replace(token, status=TokenStatus.CALLED, called_at=now)
         with pytest.raises(ConflictError):
             repo.save_token(stale_update, expected_status=TokenStatus.WAITING)
+
+    def test_idempotency_mapping_stores_first_token_only(self) -> None:
+        repo = self.make_repo()
+        assert repo.get_idempotent_token_id("q-1", "k-1") is None
+        repo.save_idempotent_token_id("q-1", "k-1", "tok-1", 1900000000)
+        repo.save_idempotent_token_id("q-1", "k-1", "tok-2", 1900000000)
+        assert repo.get_idempotent_token_id("q-1", "k-1") == "tok-1"

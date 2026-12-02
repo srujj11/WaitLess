@@ -216,3 +216,31 @@ class DynamoRepository(QueueRepository):
                 break
             kwargs["ExclusiveStartKey"] = last_key
         return [self._item_to_token(item) for item in items]
+
+    def get_idempotent_token_id(self, queue_id: str, idempotency_key: str) -> str | None:
+        resp = self._counters.get_item(
+            Key={"counterKey": f"IDEM#{queue_id}#{idempotency_key}"}
+        )
+        item = resp.get("Item")
+        return str(item["tokenId"]) if item and "tokenId" in item else None
+
+    def save_idempotent_token_id(
+        self,
+        queue_id: str,
+        idempotency_key: str,
+        token_id: str,
+        expires_at_epoch: int,
+    ) -> None:
+        try:
+            self._counters.put_item(
+                Item={
+                    "counterKey": f"IDEM#{queue_id}#{idempotency_key}",
+                    "tokenId": token_id,
+                    "ttl": int(expires_at_epoch),
+                },
+                ConditionExpression="attribute_not_exists(counterKey)",
+            )
+        except ClientError as exc:
+            error_code = exc.response.get("Error", {}).get("Code")
+            if error_code != "ConditionalCheckFailedException":
+                raise

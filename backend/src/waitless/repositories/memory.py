@@ -16,6 +16,7 @@ class InMemoryRepository(QueueRepository):
         self._queues: dict[str, Queue] = {}
         self._tokens: dict[str, Token] = {}
         self._counters: dict[tuple[str, str], int] = {}
+        self._idempotency: dict[tuple[str, str], str] = {}
 
     def save_queue(self, queue: Queue) -> None:
         with self._lock:
@@ -70,3 +71,18 @@ class InMemoryRepository(QueueRepository):
                 if t.queue_id == queue_id and t.queue_date == queue_date
             ]
         return sorted(tokens, key=lambda t: t.number)
+
+    def get_idempotent_token_id(self, queue_id: str, idempotency_key: str) -> str | None:
+        with self._lock:
+            return self._idempotency.get((queue_id, idempotency_key))
+
+    def save_idempotent_token_id(
+        self,
+        queue_id: str,
+        idempotency_key: str,
+        token_id: str,
+        expires_at_epoch: int,
+    ) -> None:
+        del expires_at_epoch
+        with self._lock:
+            self._idempotency.setdefault((queue_id, idempotency_key), token_id)

@@ -39,3 +39,17 @@ class QueueRepository(ABC):
     @abstractmethod
     def list_tokens(self, queue_id: str, queue_date: str) -> list[Token]:
         """Return all tokens for a queue on a given YYYY-MM-DD date, ordered by number."""
+
+    @abstractmethod
+    def get_idempotent_token_id(self, queue_id: str, idempotency_key: str) -> str | None:
+        """Return an existing token_id for an idempotency key, or None."""
+
+    @abstractmethod
+    def save_idempotent_token_id(
+        self,
+        queue_id: str,
+        idempotency_key: str,
+        token_id: str,
+        expires_at_epoch: int,
+    ) -> None:
+        """Persist an idempotency key -> token_id mapping with expiration epoch."""
