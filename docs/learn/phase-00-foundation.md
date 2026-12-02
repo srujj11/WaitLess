@@ -102,3 +102,21 @@ Instead of remembering long folder paths and different commands for Python and J
 - `package.json` — root shortcut commands.
 - `scripts/backend.mjs` — cross-platform Python runner helper.
 - `README.md` — "Quick start" guide showing all root commands.
+
+## Part 0.6 — CI skeleton (GitHub Actions)
+### What we built (in simple words)
+Even careful developers forget to run tests before pushing. Continuous Integration (CI) is like an automatic security guard at GitHub's door: every time we push code or open a pull request, GitHub spins up a fresh computer, installs our Python and Node packages, and runs `ruff`, `pytest`, `eslint`, `vitest`, and `vite build`. We also added a status badge to `README.md` so visitors can see at a glance whether checks are passing.
+
+### How it works, step by step
+1. `.github/workflows/ci.yml` triggers on every `push` or `pull_request` targeting `main`.
+2. The `backend` job sets up Python 3.12, installs `backend/requirements-dev.txt`, and runs `ruff check .` and `pytest`.
+3. The `frontend` job sets up Node 20, installs exact versions with `npm ci`, and runs `npm run lint`, `npm test`, and `npm run build`.
+4. If either job fails, GitHub marks the commit red so broken code is caught immediately.
+
+### Words you should know
+- **Continuous Integration (CI)** — automatically checking and testing every code change in a clean environment on every push.
+- **`npm ci`** — "clean install" that installs the exact package versions recorded in `package-lock.json` so builds are repeatable.
+
+### Where to find it in the code
+- `.github/workflows/ci.yml` — GitHub Actions workflow definition.
+- `README.md` — CI status badge at the top of the file.

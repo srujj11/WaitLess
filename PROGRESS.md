@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 0, Part 0.6
+**Current:** Phase 0, Part 0.7
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -9,7 +9,7 @@
 - [x] 0.3 Backend scaffold (commit e3773d4)
 - [x] 0.4 Frontend scaffold (commit 329907d)
 - [x] 0.5 Easy commands for everything (commit b27512b)
-- [ ] 0.6 CI skeleton (GitHub Actions)
+- [x] 0.6 CI skeleton (GitHub Actions) (commit cef8684)
 - [ ] 0.7 Architecture note and first explanation
 
 ## Phase 1 — Core Queue Logic
