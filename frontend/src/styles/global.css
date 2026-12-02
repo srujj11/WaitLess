@@ -398,3 +398,128 @@ body {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+.board-shell {
+  height: 100vh;
+  overflow: hidden;
+  background-color: #090d16;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6);
+  gap: var(--space-6);
+}
+
+.board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.board-org {
+  margin: 0;
+  color: #94a3b8;
+  font-size: var(--text-lg);
+}
+
+.board-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.board-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+  align-items: stretch;
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  .board-main {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+
+.board-serving {
+  background-color: #111827;
+  border: 2px solid #14b8a6;
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.board-kicker {
+  margin: 0;
+  font-size: clamp(1.125rem, 2vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #5eead4;
+}
+
+.board-now-code {
+  margin: var(--space-4) 0;
+  font-size: clamp(4.5rem, 13vw, 9.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.board-waiting-note {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: #cbd5e1;
+}
+
+.board-next {
+  background-color: #111827;
+  border: 1px solid #334155;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.board-next-heading {
+  margin: 0;
+  font-size: var(--text-xl);
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.board-next-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.board-next-item {
+  background-color: #1e293b;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  text-align: center;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.board-empty {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-lg);
+  color: #94a3b8;
+}
