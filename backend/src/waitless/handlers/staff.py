@@ -20,6 +20,8 @@ from waitless.domain.service import QueueService, ordered_waiting_tokens
 _PATCH_QUEUE_RE = re.compile(r"^/queues/([^/]+)$")
 _QUEUE_TOKENS_RE = re.compile(r"^/queues/([^/]+)/tokens$")
 _QUEUE_SUMMARY_RE = re.compile(r"^/queues/([^/]+)/summary$")
+_CALL_NEXT_RE = re.compile(r"^/queues/([^/]+)/call-next$")
+_TOKEN_ACTION_RE = re.compile(r"^/tokens/([^/]+)/(start|complete|skip|recall)$")
 
 
 def _parse_queue_status(raw: Any) -> QueueStatus:
@@ -91,6 +93,26 @@ def route_staff_request(
         queue_id = req.path_params.get("queueId") or match.group(1)
         summary = svc.get_today_summary(queue_id, owner_id)
         return json_response(200, serialize_today_summary(summary))
+
+    if req.method == "POST" and (match := _CALL_NEXT_RE.match(req.path)):
+        queue_id = req.path_params.get("queueId") or match.group(1)
+        called = svc.call_next(queue_id, owner_id)
+        return json_response(
+            200,
+            {"token": serialize_token_staff(called) if called is not None else None},
+        )
+
+    if req.method == "POST" and (match := _TOKEN_ACTION_RE.match(req.path)):
+        token_id = req.path_params.get("tokenId") or match.group(1)
+        action = match.group(2)
+        actions = {
+            "start": svc.start_serving,
+            "complete": svc.complete,
+            "skip": svc.skip,
+            "recall": svc.recall,
+        }
+        updated_token = actions[action](token_id, owner_id)
+        return json_response(200, serialize_token_staff(updated_token))
 
     raise NotFoundError(f"Route not found: {req.method} {req.path}")
 

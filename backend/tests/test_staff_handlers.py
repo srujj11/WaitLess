@@ -97,3 +97,69 @@ def test_patch_queue_rejects_invalid_status() -> None:
         _event("PATCH", f"/queues/{created['queueId']}", body={"status": "BROKEN"})
     )
     assert resp["statusCode"] == 400
+
+
+def test_staff_token_actions_lifecycle_and_ownership() -> None:
+    created = json.loads(
+        lambda_handler(
+            _event("POST", "/queues", body={"name": "Dr. Rao", "orgName": "City Clinic"})
+        )["body"]
+    )
+    qid = created["queueId"]
+
+    # Empty queue call-next returns token: None
+    empty_call = lambda_handler(_event("POST", f"/queues/{qid}/call-next"))
+    assert empty_call["statusCode"] == 200
+    assert json.loads(empty_call["body"]) == {"token": None}
+
+    t1 = wire().join_queue(qid, "Asha").token
+
+    # Another owner gets 403
+    assert (
+        lambda_handler(_event("POST", f"/queues/{qid}/call-next", user="other"))[
+            "statusCode"
+        ]
+        == 403
+    )
+
+    # Call -> Skip -> Recall -> Start -> Complete
+    called = lambda_handler(_event("POST", f"/queues/{qid}/call-next"))
+    assert called["statusCode"] == 200
+    assert json.loads(called["body"])["token"]["status"] == "CALLED"
+
+    # Unauthenticated token action gets 401
+    assert (
+        lambda_handler(_event("POST", f"/tokens/{t1.token_id}/start", user=None))[
+            "statusCode"
+        ]
+        == 401
+    )
+    # Wrong owner on token action gets 403
+    assert (
+        lambda_handler(_event("POST", f"/tokens/{t1.token_id}/start", user="other"))[
+            "statusCode"
+        ]
+        == 403
+    )
+
+    skipped = lambda_handler(_event("POST", f"/tokens/{t1.token_id}/skip"))
+    assert skipped["statusCode"] == 200
+    assert json.loads(skipped["body"])["status"] == "SKIPPED"
+
+    recalled = lambda_handler(_event("POST", f"/tokens/{t1.token_id}/recall"))
+    assert recalled["statusCode"] == 200
+    assert json.loads(recalled["body"])["status"] == "CALLED"
+
+    started = lambda_handler(_event("POST", f"/tokens/{t1.token_id}/start"))
+    assert started["statusCode"] == 200
+    assert json.loads(started["body"])["status"] == "SERVING"
+
+    completed = lambda_handler(_event("POST", f"/tokens/{t1.token_id}/complete"))
+    assert completed["statusCode"] == 200
+    assert json.loads(completed["body"])["status"] == "COMPLETED"
+
+    # Invalid transition after COMPLETED returns 409
+    assert (
+        lambda_handler(_event("POST", f"/tokens/{t1.token_id}/recall"))["statusCode"]
+        == 409
+    )
