@@ -1,12 +1,12 @@
 # WaitLess — Progress
 
-**Current:** Phase 0, Part 0.3
+**Current:** Phase 0, Part 0.4
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
 - [x] 0.1 Check the machine and the Git identity (commit edf2e58)
 - [x] 0.2 Repo skeleton and project tracking (commit c2e6814)
-- [ ] 0.3 Backend scaffold
+- [x] 0.3 Backend scaffold (commit e3773d4)
 - [ ] 0.4 Frontend scaffold
 - [ ] 0.5 Easy commands for everything
 - [ ] 0.6 CI skeleton (GitHub Actions)

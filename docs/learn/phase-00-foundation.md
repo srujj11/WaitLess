@@ -41,3 +41,24 @@ We created the basic folders and house-rules files for the repository—like put
 - `LICENSE` — MIT License for Srujana.
 - `PROGRESS.md` — live checklist of all phases and parts.
 - `README.md` — starter project introduction.
+
+## Part 0.3 — Backend scaffold
+### What we built (in simple words)
+Think of setting up a clean kitchen before cooking: we organized separate drawers for business rules (`domain`), storage (`repositories`), web entry points (`handlers`), and shared tools (`common`). We also added a tiny `get_version()` function and a matching test, plus a code checker (`ruff`) and a test runner (`pytest`), all inside an isolated Python virtual environment.
+
+### How it works, step by step
+1. `backend/pyproject.toml` tells `pytest` to look inside `src/` and configures `ruff` linting rules.
+2. `backend/requirements-dev.txt` lists the Python libraries needed for local development and testing (`pytest`, `ruff`, `moto[dynamodb]`, `boto3`, `tzdata`).
+3. Creating `backend/.venv` keeps WaitLess's Python packages separate from the rest of the computer.
+4. Running `python -m ruff check .` checks code style, and `python -m pytest` verifies `get_version()` returns `"0.1.0"`.
+
+### Words you should know
+- **Virtual environment (`.venv`)** — a private box of Python packages for one project so different projects never clash.
+- **Linter (`ruff`)** — an automatic proofreader that catches style mistakes, unused imports, and common bugs.
+- **Unit test (`pytest`)** — a small automated check that proves a function behaves as expected.
+
+### Where to find it in the code
+- `backend/pyproject.toml` — backend metadata, `pytest`, and `ruff` configuration.
+- `backend/requirements-dev.txt` — development dependencies.
+- `backend/src/waitless/common/version.py` — `get_version()` helper.
+- `backend/tests/test_version.py` — first passing backend test.
