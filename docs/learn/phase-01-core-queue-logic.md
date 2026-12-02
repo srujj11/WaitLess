@@ -58,3 +58,21 @@ A clinic in India starts a fresh token roll at midnight Indian time (`Asia/Kolka
 - `backend/src/waitless/common/clock.py` — `Clock` and `FakeClock`.
 - `backend/src/waitless/domain/queue_day.py` — `queue_date_for()` and `validate_timezone()`.
 - `backend/tests/test_clock_and_queue_day.py` — midnight boundary tests for `Asia/Kolkata`.
+
+## Part 1.4 — Join the queue
+### What we built (in simple words)
+This is what happens when a visitor walks up (or scans a QR code) and asks for a ticket. `QueueService.join_queue()` checks that the visitor's name is valid, makes sure the clinic isn't paused, closed, or full, grabs the next daily ticket number from the dispenser, and hands back a brand-new `WAITING` token like `A-001`.
+
+### How it works, step by step
+1. Trim and validate `visitor_name` (1–60 characters) and optional `visitor_email`.
+2. Load the queue and verify its status is `OPEN` (not `PAUSED` or `CLOSED`).
+3. Compute today's local date via `queue_date_for(now, queue.timezone)` and check that waiting tokens haven't reached `max_waiting`.
+4. Request the next atomic number from `repo.next_token_number(queue_id, today)`—which automatically resets to `1` when the local date changes—generate an unguessable `token_id`, save the token, and return it with its position.
+
+### Words you should know
+- **Unguessable ID (`secrets.token_urlsafe`)** — a random secret-like link ID so another visitor cannot guess someone else's token URL by typing `/t/2` or `/t/3`.
+- **Input validation** — checking user input early (length, empty strings, email format) before saving anything.
+
+### Where to find it in the code
+- `backend/src/waitless/domain/service.py` — `QueueService.join_queue` and input validators.
+- `backend/tests/test_join_queue.py` — tests for numbering, midnight reset, paused/closed/full errors, and validation.

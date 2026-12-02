@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 1, Part 1.4
+**Current:** Phase 1, Part 1.5
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -16,7 +16,7 @@
 - [x] 1.1 Models and constants (commit 8fd8a9b)
 - [x] 1.2 Storage interface and in-memory repository (commit ce09a21)
 - [x] 1.3 Clock and queue day (commit 001a374)
-- [ ] 1.4 Join the queue
+- [x] 1.4 Join the queue (commit 71b2625)
 - [ ] 1.5 Staff actions and the state machine
 - [ ] 1.6 Priority tokens and fair ordering
 - [ ] 1.7 Wait time estimate (ETA)
