@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 0 complete (ready for Phase 1)
+**Current:** Phase 1, Part 1.2
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -13,7 +13,7 @@
 - [x] 0.7 Architecture note and first explanation (this commit)
 
 ## Phase 1 — Core Queue Logic
-- [ ] 1.1 Models and constants
+- [x] 1.1 Models and constants (commit 8fd8a9b)
 - [ ] 1.2 Storage interface and in-memory repository
 - [ ] 1.3 Clock and queue day
 - [ ] 1.4 Join the queue
