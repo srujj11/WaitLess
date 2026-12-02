@@ -5,13 +5,10 @@ import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
 import { NotFound } from "./pages/NotFound";
 import { QueueJoinPage } from "./pages/QueueJoinPage";
+import { StaffDashboardPage } from "./pages/StaffDashboardPage";
 import { StaffLoginPage } from "./pages/StaffLoginPage";
 import { Styleguide } from "./pages/Styleguide";
 import { TokenPage } from "./pages/TokenPage";
-
-function StaffDashboardPlaceholder() {
-  return <h1>Staff Dashboard</h1>;
-}
 
 export function App() {
   return (
@@ -26,7 +23,7 @@ export function App() {
             path="/staff"
             element={
               <ProtectedRoute>
-                <StaffDashboardPlaceholder />
+                <StaffDashboardPage />
               </ProtectedRoute>
             }
           />
