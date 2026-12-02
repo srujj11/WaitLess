@@ -112,3 +112,21 @@ At a hospital or bank, elderly or emergency visitors sometimes need priority—w
 ### Where to find it in the code
 - `backend/src/waitless/domain/service.py` — `ordered_waiting_tokens()` and `QueueService.get_position()`.
 - `backend/tests/test_priority_and_position.py` — tests for priority ordering and active-token protection.
+
+## Part 1.7 — Wait time estimate (ETA)
+### What we built (in simple words)
+Visitors hate guessing how long they will wait. Imagine watching the last 10 customers leave a counter and timing how long each took—then multiplying that typical time by how many people are ahead of you. If nobody has finished yet today, we fall back to the queue's default speed (like 5 minutes per person). And to stop one rare 90-minute appointment from ruining everyone's estimate, we use the **median** (middle value) instead of a plain average.
+
+### How it works, step by step
+1. `average_service_minutes(queue, today_completed_tokens)` filters completed tokens with valid `started_at` and `completed_at`, takes the most recent 10, and returns `statistics.median(...)` (or `queue.default_service_minutes` if empty).
+2. `estimate_wait_minutes(position, average_minutes, has_active_token=...)` returns `0` when `position <= 0`, and otherwise rounds up `(people_ahead) * average_minutes` with `math.ceil`.
+3. `join_queue()` uses both helpers to return `estimated_wait_minutes` right away.
+
+### Words you should know
+- **Median** — the middle number when values are sorted; one huge 90-minute outlier does not drag it up like a plain average does.
+- **Fallback** — a safe backup value (`default_service_minutes`) used before real data exists at the start of the day.
+
+### Where to find it in the code
+- `backend/src/waitless/domain/eta.py` — `average_service_minutes()` and `estimate_wait_minutes()`.
+- `docs/decisions/002-eta-median.md` — ADR explaining why we chose rolling median.
+- `backend/tests/test_eta.py` — tests for empty data, last-10 window, 90-min outlier, and rounding.
