@@ -21,3 +21,21 @@ Every screen in the Visitor app talks to our backend server. Instead of repeatin
 - `frontend/src/api/client.js` — `request()`, `ApiError`, `getApiBaseUrl()`.
 - `frontend/src/api/visitorApi.js` — `getQueue`, `joinQueue`, `getToken`, `cancelToken`, `generateIdempotencyKey`.
 - `frontend/src/api/visitorApi.test.js` — mocked `fetch` tests (200, 201, 404, 409, network failure).
+
+## Part 3.2 — Design basics and shared components
+### What we built (in simple words)
+A nervous patient holding a phone wants big readable text, high-contrast buttons at least 44px tall for thumbs, and zero clutter. We set up mobile-first CSS variables (light and dark mode friendly) and built reusable building blocks (`Button`, `Card`, `StatusBadge`, `Spinner`, `ErrorMessage`, `Toast`, `Layout`) plus a dev-only `/styleguide` preview route.
+
+### How it works, step by step
+1. `tokens.css` defines colors, spacing, font sizes (including responsive `--text-token`), and `@media (prefers-color-scheme: dark)` overrides.
+2. `StatusBadge` always pairs color with an icon and clear text label (`Waiting`, `Called — Go Now`, `Paused`) so color-blind users and screen readers never miss status changes.
+3. `/styleguide` is wrapped in `import.meta.env.DEV`, so it helps us inspect components locally while automatically disappearing from production builds.
+
+### Words you should know
+- **Mobile-first CSS** — designing for small 360px phone screens first, then adding `@media (min-width: ...)` rules for tablets/desktops.
+- **Design tokens** — named CSS variables (`--color-primary`, `--space-4`) so colors and spacing stay consistent everywhere.
+
+### Where to find it in the code
+- `frontend/src/styles/tokens.css` & `global.css` — variables and responsive layout rules.
+- `frontend/src/components/` — `Button`, `Card`, `StatusBadge`, `Spinner`, `ErrorMessage`, `Toast`, `Layout`.
+- `frontend/src/components/SharedComponents.test.jsx` — tests for `StatusBadge` and `Button`.
