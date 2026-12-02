@@ -4,9 +4,11 @@ export function Layout({ children }) {
   return (
     <div className="layout-shell">
       <header className="layout-header">
-        <Link className="layout-brand" to="/">
-          WaitLess
-        </Link>
+        <div className="layout-header-inner">
+          <Link className="layout-brand" to="/">
+            WaitLess
+          </Link>
+        </div>
       </header>
       <main className="layout-main">{children}</main>
     </div>
