@@ -84,3 +84,21 @@ If the backend is the kitchen, the frontend is the dining room visitors and staf
 - `frontend/src/components/Layout.jsx` — shared page header and container.
 - `frontend/src/styles/tokens.css` & `frontend/src/styles/global.css` — CSS variables and base layout styles.
 - `frontend/src/pages/Home.test.jsx` — test verifying `Home` renders properly.
+
+## Part 0.5 — Easy commands for everything
+### What we built (in simple words)
+Instead of remembering long folder paths and different commands for Python and JavaScript, we created a single remote control at the root of the project (`package.json` + `scripts/backend.mjs`). Now one command—`npm run check`—checks both backend and frontend code style, runs all tests, and builds the frontend bundle on both Windows and macOS/Linux.
+
+### How it works, step by step
+1. `package.json` at the repo root defines friendly scripts (`lint`, `test`, `check`, `dev:frontend`, `dev:backend`).
+2. `scripts/backend.mjs` looks for `backend/.venv/Scripts/python.exe` (Windows) or `backend/.venv/bin/python` (macOS/Linux), and falls back to the system `python` in CI.
+3. Running `npm run check` executes `ruff`, `eslint`, `pytest`, `vitest`, and `vite build` in order, stopping immediately if anything fails.
+
+### Words you should know
+- **Monorepo** — storing both backend and frontend in one Git repository so changes stay in sync.
+- **Script runner (`npm run ...`)** — a shortcut command defined in `package.json` that works the same across operating systems.
+
+### Where to find it in the code
+- `package.json` — root shortcut commands.
+- `scripts/backend.mjs` — cross-platform Python runner helper.
+- `README.md` — "Quick start" guide showing all root commands.
