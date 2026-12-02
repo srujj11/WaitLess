@@ -1,0 +1,109 @@
+# WaitLess — Progress
+
+**Current:** Phase 0, Part 0.3
+**Last updated:** 2026-12-02
+
+## Phase 0 — Foundation
+- [x] 0.1 Check the machine and the Git identity (commit edf2e58)
+- [x] 0.2 Repo skeleton and project tracking (commit c2e6814)
+- [ ] 0.3 Backend scaffold
+- [ ] 0.4 Frontend scaffold
+- [ ] 0.5 Easy commands for everything
+- [ ] 0.6 CI skeleton (GitHub Actions)
+- [ ] 0.7 Architecture note and first explanation
+
+## Phase 1 — Core Queue Logic
+- [ ] 1.1 Models and constants
+- [ ] 1.2 Storage interface and in-memory repository
+- [ ] 1.3 Clock and queue day
+- [ ] 1.4 Join the queue
+- [ ] 1.5 Staff actions and the state machine
+- [ ] 1.6 Priority tokens and fair ordering
+- [ ] 1.7 Wait time estimate (ETA)
+- [ ] 1.8 Queue-level views and stats
+- [ ] 1.9 Tiny demo + explanation
+
+## Phase 2 — Database & API
+- [ ] 2.1 Data model design
+- [ ] 2.2 DynamoDB repository
+- [ ] 2.3 Handler toolkit
+- [ ] 2.4 Public endpoints (visitor side)
+- [ ] 2.5 Staff endpoints
+- [ ] 2.6 Local dev server
+- [ ] 2.7 API docs + explanation
+
+## Phase 3 — Visitor App
+- [ ] 3.1 API client and config
+- [ ] 3.2 Design basics and shared components
+- [ ] 3.3 Queue landing and join page
+- [ ] 3.4 Live token page
+- [ ] 3.5 Cancel and edge cases
+- [ ] 3.6 Accessibility and responsive polish
+- [ ] 3.7 Explanation
+
+## Phase 4 — Staff Dashboard & Display Board
+- [ ] 4.1 Auth layer (dev mode + Cognito placeholder)
+- [ ] 4.2 Queue management screens
+- [ ] 4.3 Live control panel
+- [ ] 4.4 Summary strip
+- [ ] 4.5 TV display board
+- [ ] 4.6 Tests and polish
+- [ ] 4.7 Explanation + demo script
+
+## Phase 5 — Cloud Deployment (AWS)
+- [ ] 5.0 AWS account, safety and tools
+- [ ] 5.1 SAM template: database and API
+- [ ] 5.2 First deploy and smoke test
+- [ ] 5.3 Cognito login for staff
+- [ ] 5.4 Real login in the frontend
+- [ ] 5.5 Host the frontend (S3 + CloudFront)
+- [ ] 5.6 Live end-to-end test, cost check, explanation
+
+## Phase 6 — Real-Time Updates (WebSocket)
+- [ ] 6.1 Design and connection storage
+- [ ] 6.2 WebSocket API in SAM and its Lambdas
+- [ ] 6.3 Broadcaster
+- [ ] 6.4 Frontend realtime client
+- [ ] 6.5 Measure it (latency benchmark)
+- [ ] 6.6 Explanation
+
+## Phase 7 — Notifications, QR Poster & Automation
+- [ ] 7.1 Browser alerts (sound, vibration, notification)
+- [ ] 7.2 Email notifications with SES
+- [ ] 7.3 QR code poster
+- [ ] 7.4 Auto no-show sweeper
+- [ ] 7.5 Cleanup and data lifecycle
+- [ ] 7.6 Explanation
+
+## Phase 8 — Analytics Dashboard
+- [ ] 8.1 Analytics calculations
+- [ ] 8.2 Analytics API
+- [ ] 8.3 Demo history generator
+- [ ] 8.4 Analytics page
+- [ ] 8.5 CSV export and smarter ETA
+- [ ] 8.6 Explanation
+
+## Phase 9 — CI/CD, Monitoring & Security
+- [ ] 9.1 Stronger CI
+- [ ] 9.2 Continuous deployment with OIDC
+- [ ] 9.3 Structured logging and tracing basics
+- [ ] 9.4 Dashboard and alarms
+- [ ] 9.5 Security hardening pass
+- [ ] 9.6 Reliability touches
+- [ ] 9.7 Explanation
+
+## Phase 10 — Polish & Portfolio
+- [ ] 10.1 README that sells the project
+- [ ] 10.2 Architecture and decisions index
+- [ ] 10.3 Demo kit
+- [ ] 10.4 Resume pack
+- [ ] 10.5 The master interview guide
+- [ ] 10.6 Release and teardown
+- [ ] 10.7 Final explanation and graduation
+
+## Notes / blockers
+- None yet.
+
+## Decisions that changed from the plan
+- Project named **WaitLess** (package `waitless`); phase guide files live in `docs/`.
+- Pushes use `Sudhanva-Kulkarni` credentials while commits are authored by `srujj11 <kotabagisrujana@gmail.com>`.
