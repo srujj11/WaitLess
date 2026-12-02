@@ -28,13 +28,6 @@ if (args.length === 0) {
 
 const python = findPython();
 
-if (args[0] === "dev-placeholder") {
-  console.log(
-    "Backend dev server arrives in Phase 2 (backend/dev_server.py)."
-  );
-  process.exit(0);
-}
-
 const result = spawnSync(python, args, {
   cwd: backendDir,
   stdio: "inherit",

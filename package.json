@@ -10,7 +10,7 @@
     "lint": "npm run lint:backend && npm run lint:frontend",
     "test": "npm run test:backend && npm run test:frontend",
     "build:frontend": "npm --prefix frontend run build",
-    "dev:backend": "node scripts/backend.mjs dev-placeholder",
+    "dev:backend": "node scripts/backend.mjs dev_server.py --seed",
     "dev:frontend": "npm --prefix frontend run dev",
     "check": "npm run lint && npm run test && npm run build:frontend"
   }
