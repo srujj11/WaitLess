@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 1, Part 1.2
+**Current:** Phase 1, Part 1.3
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -14,7 +14,7 @@
 
 ## Phase 1 — Core Queue Logic
 - [x] 1.1 Models and constants (commit 8fd8a9b)
-- [ ] 1.2 Storage interface and in-memory repository
+- [x] 1.2 Storage interface and in-memory repository (commit ce09a21)
 - [ ] 1.3 Clock and queue day
 - [ ] 1.4 Join the queue
 - [ ] 1.5 Staff actions and the state machine

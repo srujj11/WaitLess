@@ -22,3 +22,21 @@ Imagine a bakery counter with a paper ticket dispenser. Before the bakery opens,
 - `backend/src/waitless/domain/models.py` — `Queue`, `Token`, status enums, and `display_code()`.
 - `backend/src/waitless/domain/errors.py` — custom domain errors (`ValidationError`, `NotFoundError`, `QueueClosedError`, etc.).
 - `backend/tests/test_models.py` — tests for `display_code`, defaults, and error classes.
+
+## Part 1.2 — Storage interface and in-memory repository
+### What we built (in simple words)
+Think of a power plug and a wall socket: any appliance with the same plug works in any matching socket. We created `QueueRepository` (the socket shape—what storage actions our app needs) and `InMemoryRepository` (a fast plug-in using Python dictionaries so everything runs without a cloud database). We also wrote a shared checklist of tests (`RepositoryContractTests`) that both the in-memory store and Phase 2's DynamoDB store must pass.
+
+### How it works, step by step
+1. `QueueRepository` defines abstract methods: saving/reading queues, atomically incrementing daily token numbers, and saving/listing tokens.
+2. `InMemoryRepository` stores defensive copies (`replace(...)`) behind a thread lock so two callers cannot get the same token number or overwrite a stale token status.
+3. `save_token(..., expected_status=...)` raises `ConflictError` if another staff member already changed that token.
+
+### Words you should know
+- **Repository pattern** — putting all save/load code behind one interface so the business logic doesn't care whether data lives in RAM or DynamoDB.
+- **Atomic counter** — increasing a number in one unbreakable step so two people joining at the same millisecond never get the same token number.
+
+### Where to find it in the code
+- `backend/src/waitless/repositories/base.py` — `QueueRepository` abstract contract.
+- `backend/src/waitless/repositories/memory.py` — `InMemoryRepository` implementation.
+- `backend/tests/repository_contract.py` & `backend/tests/test_memory_repository.py` — shared contract tests.
