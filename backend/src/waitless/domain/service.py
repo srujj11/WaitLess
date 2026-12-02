@@ -60,6 +60,17 @@ def _validate_visitor_email(visitor_email: str | None) -> str | None:
     return cleaned
 
 
+def _waiting_sort_key(token: Token) -> tuple[bool, int]:
+    """Sort priority tokens first, then lowest daily token number."""
+    return (not token.is_priority, token.number)
+
+
+def ordered_waiting_tokens(tokens: list[Token]) -> list[Token]:
+    """Return WAITING tokens in the exact order they will be called."""
+    waiting = [t for t in tokens if t.status == TokenStatus.WAITING]
+    return sorted(waiting, key=_waiting_sort_key)
+
+
 @dataclass(frozen=True, slots=True)
 class JoinResult:
     """Result returned when a visitor joins a queue."""
@@ -161,8 +172,24 @@ class QueueService:
             created_at=now,
         )
         self._repo.save_token(token)
-        position = len(waiting_tokens) + 1
+        updated_waiting = ordered_waiting_tokens([*waiting_tokens, token])
+        position = next(
+            idx + 1
+            for idx, item in enumerate(updated_waiting)
+            if item.token_id == token.token_id
+        )
         return JoinResult(token=token, position=position)
+
+    def get_position(self, token: Token) -> int:
+        """Return 1-based waiting position, or 0 when CALLED/SERVING/finished."""
+        if token.status != TokenStatus.WAITING:
+            return 0
+        day_tokens = self._repo.list_tokens(token.queue_id, token.queue_date)
+        waiting = ordered_waiting_tokens(day_tokens)
+        for idx, item in enumerate(waiting):
+            if item.token_id == token.token_id:
+                return idx + 1
+        return 0
 
     def call_next(self, queue_id: str, owner_id: str) -> Token | None:
         """Call the next waiting token for today, or return None if none are waiting."""
@@ -171,14 +198,10 @@ class QueueService:
         today = queue_date_for(self._clock.now(), queue.timezone)
         self._ensure_no_active_token(queue_id, today)
 
-        waiting = [
-            t
-            for t in self._repo.list_tokens(queue_id, today)
-            if t.status == TokenStatus.WAITING
-        ]
+        waiting = ordered_waiting_tokens(self._repo.list_tokens(queue_id, today))
         if not waiting:
             return None
-        next_token = min(waiting, key=lambda t: t.number)
+        next_token = waiting[0]
         return self._transition(next_token, TokenStatus.CALLED, called_at_now=True)
 
     def start_serving(self, token_id: str, owner_id: str) -> Token:
