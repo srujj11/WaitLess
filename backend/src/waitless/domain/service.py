@@ -22,10 +22,11 @@ from waitless.domain.models import (
     TokenStatus,
     display_code,
 )
-from waitless.domain.queue_day import queue_date_for
+from waitless.domain.queue_day import queue_date_for, validate_timezone
 from waitless.repositories.base import QueueRepository
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PREFIX_RE = re.compile(r"^[A-Za-z]{1,3}$")
 
 ALLOWED_TRANSITIONS: dict[TokenStatus, frozenset[TokenStatus]] = {
     TokenStatus.WAITING: frozenset({TokenStatus.CALLED, TokenStatus.CANCELLED}),
@@ -39,13 +40,30 @@ ALLOWED_TRANSITIONS: dict[TokenStatus, frozenset[TokenStatus]] = {
 }
 
 
-def _validate_visitor_name(visitor_name: str) -> str:
-    if not isinstance(visitor_name, str):
-        raise ValidationError("Visitor name must be text")
-    cleaned = visitor_name.strip()
-    if not cleaned or len(cleaned) > 60:
-        raise ValidationError("Visitor name must be between 1 and 60 characters")
+def _validate_text(value: str, field_name: str, max_len: int) -> str:
+    if not isinstance(value, str):
+        raise ValidationError(f"{field_name} must be text")
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > max_len:
+        raise ValidationError(
+            f"{field_name} must be between 1 and {max_len} characters"
+        )
     return cleaned
+
+
+def _validate_prefix(prefix: str) -> str:
+    if not isinstance(prefix, str):
+        raise ValidationError("Prefix must be text")
+    cleaned = prefix.strip().upper()
+    if not _PREFIX_RE.match(cleaned):
+        raise ValidationError("Prefix must be 1 to 3 letters")
+    return cleaned
+
+
+def _validate_positive_int(value: int, field_name: str, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1 or value > maximum:
+        raise ValidationError(f"{field_name} must be an integer between 1 and {maximum}")
+    return value
 
 
 def _validate_visitor_email(visitor_email: str | None) -> str | None:
@@ -81,6 +99,51 @@ class JoinResult:
     estimated_wait_minutes: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class QueueStatusView:
+    """Public snapshot of a queue (never exposes visitor names or emails)."""
+
+    queue_id: str
+    name: str
+    org_name: str
+    prefix: str
+    status: QueueStatus
+    now_serving: str | None
+    now_serving_status: TokenStatus | None
+    next_up: list[str]
+    waiting_count: int
+    average_service_minutes: float
+    estimated_wait_minutes: int
+
+
+@dataclass(frozen=True, slots=True)
+class TokenStatusView:
+    """Live visitor-facing status for a single token."""
+
+    token: Token
+    queue_name: str
+    org_name: str
+    queue_status: QueueStatus
+    position: int
+    estimated_wait_minutes: int
+    is_your_turn: bool
+
+
+@dataclass(frozen=True, slots=True)
+class TodaySummaryView:
+    """Daily counts and speed metrics shown to queue staff."""
+
+    queue_date: str
+    served: int
+    waiting: int
+    called: int
+    serving: int
+    skipped: int
+    cancelled: int
+    total: int
+    average_service_minutes: float
+
+
 class QueueService:
     """Coordinates queue rules, token lifecycle transitions, and views."""
 
@@ -95,7 +158,7 @@ class QueueService:
         return queue
 
     def _require_owner(self, queue: Queue, owner_id: str) -> None:
-        if queue.owner_id != owner_id:
+        if not owner_id or queue.owner_id != owner_id:
             raise ForbiddenError("You do not own this queue")
 
     def _require_token(self, token_id: str) -> Token:
@@ -138,6 +201,120 @@ class QueueService:
         self._repo.save_token(updated, expected_status=token.status)
         return updated
 
+    def create_queue(
+        self,
+        owner_id: str,
+        name: str,
+        org_name: str,
+        prefix: str = "A",
+        *,
+        timezone: str = "Asia/Kolkata",
+        default_service_minutes: int = 5,
+        max_waiting: int = 100,
+        grace_minutes: int = 5,
+    ) -> Queue:
+        """Create and persist a new queue owned by a staff user."""
+        clean_owner = _validate_text(owner_id, "Owner ID", 128)
+        clean_name = _validate_text(name, "Queue name", 80)
+        clean_org = _validate_text(org_name, "Organisation name", 80)
+        clean_prefix = _validate_prefix(prefix)
+        validate_timezone(timezone)
+        clean_service = _validate_positive_int(
+            default_service_minutes, "Default service minutes", 120
+        )
+        clean_max_waiting = _validate_positive_int(max_waiting, "Max waiting", 500)
+        clean_grace = _validate_positive_int(grace_minutes, "Grace minutes", 60)
+
+        queue = Queue(
+            queue_id=f"q_{secrets.token_urlsafe(6)}",
+            owner_id=clean_owner,
+            name=clean_name,
+            org_name=clean_org,
+            prefix=clean_prefix,
+            status=QueueStatus.OPEN,
+            timezone=timezone,
+            default_service_minutes=clean_service,
+            max_waiting=clean_max_waiting,
+            grace_minutes=clean_grace,
+            created_at=self._clock.now(),
+        )
+        self._repo.save_queue(queue)
+        return queue
+
+    def list_my_queues(self, owner_id: str) -> list[Queue]:
+        """Return all queues owned by the given staff user."""
+        clean_owner = _validate_text(owner_id, "Owner ID", 128)
+        return self._repo.list_queues_by_owner(clean_owner)
+
+    def set_queue_status(
+        self,
+        queue_id: str,
+        owner_id: str,
+        status: QueueStatus,
+    ) -> Queue:
+        """Open, pause, or close a queue after verifying ownership."""
+        queue = self._require_queue(queue_id)
+        self._require_owner(queue, owner_id)
+        if not isinstance(status, QueueStatus):
+            raise ValidationError(f"Invalid queue status: {status}")
+        updated = replace(queue, status=status)
+        self._repo.save_queue(updated)
+        return updated
+
+    def update_queue(
+        self,
+        queue_id: str,
+        owner_id: str,
+        *,
+        name: str | None = None,
+        org_name: str | None = None,
+        prefix: str | None = None,
+        timezone: str | None = None,
+        default_service_minutes: int | None = None,
+        max_waiting: int | None = None,
+        grace_minutes: int | None = None,
+        status: QueueStatus | None = None,
+    ) -> Queue:
+        """Update queue settings after verifying ownership."""
+        queue = self._require_queue(queue_id)
+        self._require_owner(queue, owner_id)
+        if timezone is not None:
+            validate_timezone(timezone)
+        if status is not None and not isinstance(status, QueueStatus):
+            raise ValidationError(f"Invalid queue status: {status}")
+
+        updated = replace(
+            queue,
+            name=_validate_text(name, "Queue name", 80) if name is not None else queue.name,
+            org_name=(
+                _validate_text(org_name, "Organisation name", 80)
+                if org_name is not None
+                else queue.org_name
+            ),
+            prefix=_validate_prefix(prefix) if prefix is not None else queue.prefix,
+            timezone=timezone if timezone is not None else queue.timezone,
+            default_service_minutes=(
+                _validate_positive_int(
+                    default_service_minutes, "Default service minutes", 120
+                )
+                if default_service_minutes is not None
+                else queue.default_service_minutes
+            ),
+            max_waiting=(
+                _validate_positive_int(max_waiting, "Max waiting", 500)
+                if max_waiting is not None
+                else queue.max_waiting
+            ),
+            grace_minutes=(
+                _validate_positive_int(grace_minutes, "Grace minutes", 60)
+                if grace_minutes is not None
+                else queue.grace_minutes
+            ),
+            status=status if status is not None else queue.status,
+        )
+        self._repo.save_queue(updated)
+        return updated
+
     def join_queue(
         self,
         queue_id: str,
@@ -146,7 +323,7 @@ class QueueService:
         is_priority: bool = False,
     ) -> JoinResult:
         """Issue a new WAITING token for a visitor in an OPEN queue."""
-        clean_name = _validate_visitor_name(visitor_name)
+        clean_name = _validate_text(visitor_name, "Visitor name", 60)
         clean_email = _validate_visitor_email(visitor_email)
         queue = self._require_queue(queue_id)
 
@@ -201,6 +378,89 @@ class QueueService:
             if item.token_id == token.token_id:
                 return idx + 1
         return 0
+
+    def get_queue_status(self, queue_id: str) -> QueueStatusView:
+        """Return public queue info for the join page and TV display board."""
+        queue = self._require_queue(queue_id)
+        today = queue_date_for(self._clock.now(), queue.timezone)
+        day_tokens = self._repo.list_tokens(queue_id, today)
+        active = next((t for t in day_tokens if t.status in ACTIVE_TOKEN_STATUSES), None)
+        waiting = ordered_waiting_tokens(day_tokens)
+        avg_minutes = average_service_minutes(queue, day_tokens)
+        # Estimated wait for a new visitor joining right now
+        eta_for_new = estimate_wait_minutes(
+            len(waiting) + 1, avg_minutes, has_active_token=active is not None
+        )
+        return QueueStatusView(
+            queue_id=queue.queue_id,
+            name=queue.name,
+            org_name=queue.org_name,
+            prefix=queue.prefix,
+            status=queue.status,
+            now_serving=active.display_code if active is not None else None,
+            now_serving_status=active.status if active is not None else None,
+            next_up=[t.display_code for t in waiting[:3]],
+            waiting_count=len(waiting),
+            average_service_minutes=avg_minutes,
+            estimated_wait_minutes=eta_for_new,
+        )
+
+    def get_token_status(self, token_id: str) -> TokenStatusView:
+        """Return live status, position, ETA, and turn flag for a visitor token."""
+        token = self._require_token(token_id)
+        queue = self._require_queue(token.queue_id)
+        day_tokens = self._repo.list_tokens(token.queue_id, token.queue_date)
+        waiting = ordered_waiting_tokens(day_tokens)
+        active = next((t for t in day_tokens if t.status in ACTIVE_TOKEN_STATUSES), None)
+
+        position = 0
+        if token.status == TokenStatus.WAITING:
+            for idx, item in enumerate(waiting):
+                if item.token_id == token.token_id:
+                    position = idx + 1
+                    break
+
+        avg_minutes = average_service_minutes(queue, day_tokens)
+        eta_minutes = estimate_wait_minutes(
+            position, avg_minutes, has_active_token=active is not None
+        )
+        return TokenStatusView(
+            token=token,
+            queue_name=queue.name,
+            org_name=queue.org_name,
+            queue_status=queue.status,
+            position=position,
+            estimated_wait_minutes=eta_minutes,
+            is_your_turn=token.status == TokenStatus.CALLED,
+        )
+
+    def list_today_tokens(self, queue_id: str, owner_id: str) -> list[Token]:
+        """Return all tokens for today's queue day for the queue owner."""
+        queue = self._require_queue(queue_id)
+        self._require_owner(queue, owner_id)
+        today = queue_date_for(self._clock.now(), queue.timezone)
+        return self._repo.list_tokens(queue_id, today)
+
+    def get_today_summary(self, queue_id: str, owner_id: str) -> TodaySummaryView:
+        """Return today's counts by status and rolling service time for staff."""
+        queue = self._require_queue(queue_id)
+        self._require_owner(queue, owner_id)
+        today = queue_date_for(self._clock.now(), queue.timezone)
+        day_tokens = self._repo.list_tokens(queue_id, today)
+        counts = {status: 0 for status in TokenStatus}
+        for token in day_tokens:
+            counts[token.status] += 1
+        return TodaySummaryView(
+            queue_date=today,
+            served=counts[TokenStatus.COMPLETED],
+            waiting=counts[TokenStatus.WAITING],
+            called=counts[TokenStatus.CALLED],
+            serving=counts[TokenStatus.SERVING],
+            skipped=counts[TokenStatus.SKIPPED],
+            cancelled=counts[TokenStatus.CANCELLED],
+            total=len(day_tokens),
+            average_service_minutes=average_service_minutes(queue, day_tokens),
+        )
 
     def call_next(self, queue_id: str, owner_id: str) -> Token | None:
         """Call the next waiting token for today, or return None if none are waiting."""
