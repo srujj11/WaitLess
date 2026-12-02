@@ -58,3 +58,22 @@ When a visitor scans a clinic's QR code, their phone opens `/q/<queueId>`. They 
 - `frontend/src/pages/Home.jsx` — queue code entry form.
 - `frontend/src/pages/QueueJoinPage.jsx` — queue status summary and join form.
 - `frontend/src/pages/QueueJoinPage.test.jsx` — tests for validation, paused state, 404, and navigation.
+
+## Part 3.4 — Live token page
+### What we built (in simple words)
+Once a visitor gets their ticket (`/t/<tokenId>`), they should see their number in giant letters, how many people are ahead of them, and a clear banner telling them what to do ("You're next", "Please go to the counter now", or "Thank you"). A custom hook (`useTokenStatus`) automatically checks for updates every 5 seconds—but pauses when the visitor switches to another app or browser tab to save battery and server requests, and stops completely once the visit finishes.
+
+### How it works, step by step
+1. `useTokenStatus(tokenId)` fetches immediately, starts a 5-second `setInterval`, pauses on `document.visibilityState === "hidden"`, and stops when status becomes `COMPLETED` or `CANCELLED`.
+2. It returns `{ data, error, loading, connectionMode, refresh }` so Phase 6 can swap `"polling"` for a live WebSocket without changing `TokenPage`.
+3. `activeTokenStorage.js` saves the active `tokenId` in `localStorage` so reopening `/` jumps straight back to their live ticket, and clears it once finished.
+4. **Privacy trade-off:** `localStorage` stays on the phone until cleared, so on a shared kiosk browser another person reopening `/` could see the previous ticket unless it finished or was cancelled. That's fine for personal phones, and why we avoid storing sensitive info like emails in `localStorage`.
+
+### Words you should know
+- **Polling** — asking the server "anything new?" on a regular timer (every 5 seconds) until WebSockets arrive in Phase 6.
+- **`localStorage`** — small key-value storage inside the user's browser that survives page refreshes and closing tabs.
+
+### Where to find it in the code
+- `frontend/src/hooks/useTokenStatus.js` & `useTokenStatus.test.js` — 5s polling hook and fake-timer tests.
+- `frontend/src/utils/activeTokenStorage.js` — `localStorage` helpers.
+- `frontend/src/pages/TokenPage.jsx` & `TokenPage.test.jsx` — live ticket view and state-specific banners.
