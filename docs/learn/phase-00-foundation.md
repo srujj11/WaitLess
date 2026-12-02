@@ -62,3 +62,25 @@ Think of setting up a clean kitchen before cooking: we organized separate drawer
 - `backend/requirements-dev.txt` — development dependencies.
 - `backend/src/waitless/common/version.py` — `get_version()` helper.
 - `backend/tests/test_version.py` — first passing backend test.
+
+## Part 0.4 — Frontend scaffold
+### What we built (in simple words)
+If the backend is the kitchen, the frontend is the dining room visitors and staff actually see in their browser. We created a React 18 app powered by Vite with page routing (`/` for Home and `*` for NotFound), shared design colors and spacing (`tokens.css`), a `.env.example` file showing where the backend URL lives, and an automated browser-like test using Vitest.
+
+### How it works, step by step
+1. `frontend/index.html` loads `src/main.jsx`, which wraps `<App />` in `<BrowserRouter>`.
+2. `App.jsx` uses React Router to show `<Home />` for `/` and `<NotFound />` for any unknown URL, inside a shared `<Layout />` shell.
+3. `src/styles/tokens.css` defines CSS variables (colors, spacing, font sizes) so the whole app looks consistent.
+4. `npm run lint` checks JavaScript/React rules with ESLint, `npm test` runs Vitest in a simulated browser (`jsdom`), and `npm run build` bundles everything into `dist/`.
+
+### Words you should know
+- **Vite** — a fast build tool that runs a live-reloading local dev server and bundles frontend files for production.
+- **React Router** — a library that switches which screen renders based on the URL without reloading the whole page.
+- **Vitest + Testing Library** — tools that render React components in memory (`jsdom`) and check what a real user would see on screen.
+
+### Where to find it in the code
+- `frontend/package.json` — frontend dependencies and scripts (`dev`, `build`, `test`, `lint`).
+- `frontend/src/App.jsx` — route definitions (`/` and `*`).
+- `frontend/src/components/Layout.jsx` — shared page header and container.
+- `frontend/src/styles/tokens.css` & `frontend/src/styles/global.css` — CSS variables and base layout styles.
+- `frontend/src/pages/Home.test.jsx` — test verifying `Home` renders properly.
