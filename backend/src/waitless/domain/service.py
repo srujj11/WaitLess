@@ -13,6 +13,7 @@ from waitless.domain.errors import (
     QueueFullError,
     ValidationError,
 )
+from waitless.domain.eta import average_service_minutes, estimate_wait_minutes
 from waitless.domain.models import (
     ACTIVE_TOKEN_STATUSES,
     Queue,
@@ -77,6 +78,7 @@ class JoinResult:
 
     token: Token
     position: int
+    estimated_wait_minutes: int = 0
 
 
 class QueueService:
@@ -178,7 +180,16 @@ class QueueService:
             for idx, item in enumerate(updated_waiting)
             if item.token_id == token.token_id
         )
-        return JoinResult(token=token, position=position)
+        avg_minutes = average_service_minutes(queue, today_tokens)
+        has_active = any(t.status in ACTIVE_TOKEN_STATUSES for t in today_tokens)
+        eta_minutes = estimate_wait_minutes(
+            position, avg_minutes, has_active_token=has_active
+        )
+        return JoinResult(
+            token=token,
+            position=position,
+            estimated_wait_minutes=eta_minutes,
+        )
 
     def get_position(self, token: Token) -> int:
         """Return 1-based waiting position, or 0 when CALLED/SERVING/finished."""
