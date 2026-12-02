@@ -190,7 +190,7 @@ export function StaffControlPanelPage() {
           </p>
         )}
 
-        <div className="row-between">
+        <div className="action-grid">
           <Button
             variant="primary"
             disabled={!canCallNext}

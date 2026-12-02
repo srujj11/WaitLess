@@ -141,4 +141,75 @@ describe("StaffControlPanelPage", () => {
     expect(summaryRegion).toHaveTextContent("Cancelled");
     expect(summaryRegion).toHaveTextContent("4.5m");
   });
+
+  it("enables Start and Skip when CALLED, and Recall when SKIPPED and idle", async () => {
+    const calledToken = {
+      tokenId: "t1",
+      displayCode: "A-001",
+      visitorName: "Asha",
+      status: "CALLED",
+      calledAt: new Date().toISOString(),
+    };
+    const skippedToken = {
+      tokenId: "t2",
+      displayCode: "A-002",
+      visitorName: "Bala",
+      status: "SKIPPED",
+    };
+    mockPanelData({ tokens: [calledToken, skippedToken], waitingOrder: [] });
+    const startSpy = vi
+      .spyOn(staffApi, "startToken")
+      .mockResolvedValueOnce({ ...calledToken, status: "SERVING" });
+
+    renderPanel();
+    const startBtn = await screen.findByRole("button", { name: "Start" });
+    expect(startBtn).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Skip" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Complete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Recall" })).toBeDisabled();
+
+    fireEvent.click(startBtn);
+    await waitFor(() => {
+      expect(startSpy).toHaveBeenCalledWith("t1", {
+        "X-Dev-User": "dev-staff-1",
+      });
+    });
+  });
+
+  it("allows Recall for skipped token when no active token and handles initial load error", async () => {
+    vi.spyOn(visitorApi, "getQueue").mockRejectedValueOnce(
+      new ApiError(500, "INTERNAL_ERROR", "Server unavailable")
+    );
+    vi.spyOn(staffApi, "listQueueTokens").mockRejectedValueOnce(
+      new ApiError(500, "INTERNAL_ERROR", "Server unavailable")
+    );
+    vi.spyOn(staffApi, "getQueueSummary").mockRejectedValueOnce(
+      new ApiError(500, "INTERNAL_ERROR", "Server unavailable")
+    );
+
+    const { unmount } = renderPanel();
+    expect(await screen.findByText("Server unavailable")).toBeInTheDocument();
+    unmount();
+
+    const skippedToken = {
+      tokenId: "t2",
+      displayCode: "A-002",
+      visitorName: "Bala",
+      status: "SKIPPED",
+    };
+    mockPanelData({ tokens: [skippedToken], waitingOrder: [] });
+    const recallSpy = vi
+      .spyOn(staffApi, "recallToken")
+      .mockResolvedValueOnce({ ...skippedToken, status: "CALLED" });
+
+    renderPanel();
+    const recallBtn = await screen.findByRole("button", { name: "Recall" });
+    expect(recallBtn).toBeEnabled();
+    fireEvent.click(recallBtn);
+    await waitFor(() => {
+      expect(recallSpy).toHaveBeenCalledWith("t2", {
+        "X-Dev-User": "dev-staff-1",
+      });
+    });
+  });
 });
