@@ -4,6 +4,22 @@ Cloud-based Virtual Queue & Token System for clinics, hospitals, banks, and gove
 
 > Status: Work in progress (Phase 0 — Foundation).
 
+## Quick start
+
+From the repository root:
+
+```powershell
+# Run all linters, tests, and the frontend production build
+npm run check
+
+# Individual commands
+npm run test:backend
+npm run test:frontend
+npm run lint
+npm run dev:frontend
+npm run dev:backend
+```
+
 ## Backend setup (Python virtual environment)
 
 Create and activate a virtual environment inside `backend/`:
@@ -13,7 +29,6 @@ Create and activate a virtual environment inside `backend/`:
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 ```
 
@@ -22,12 +37,12 @@ pip install -r requirements-dev.txt
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 ```
 
-Run backend checks:
+## Frontend setup
+
 ```powershell
-python -m ruff check .
-python -m pytest
+cd frontend
+npm install
 ```
