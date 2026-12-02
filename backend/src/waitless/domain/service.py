@@ -2,20 +2,40 @@
 
 import re
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from waitless.common.clock import Clock
 from waitless.domain.errors import (
+    ForbiddenError,
+    InvalidTransitionError,
     NotFoundError,
     QueueClosedError,
     QueueFullError,
     ValidationError,
 )
-from waitless.domain.models import Queue, QueueStatus, Token, TokenStatus, display_code
+from waitless.domain.models import (
+    ACTIVE_TOKEN_STATUSES,
+    Queue,
+    QueueStatus,
+    Token,
+    TokenStatus,
+    display_code,
+)
 from waitless.domain.queue_day import queue_date_for
 from waitless.repositories.base import QueueRepository
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+ALLOWED_TRANSITIONS: dict[TokenStatus, frozenset[TokenStatus]] = {
+    TokenStatus.WAITING: frozenset({TokenStatus.CALLED, TokenStatus.CANCELLED}),
+    TokenStatus.CALLED: frozenset(
+        {TokenStatus.SERVING, TokenStatus.SKIPPED, TokenStatus.CANCELLED}
+    ),
+    TokenStatus.SERVING: frozenset({TokenStatus.COMPLETED}),
+    TokenStatus.SKIPPED: frozenset({TokenStatus.CALLED}),
+    TokenStatus.COMPLETED: frozenset(),
+    TokenStatus.CANCELLED: frozenset(),
+}
 
 
 def _validate_visitor_name(visitor_name: str) -> str:
@@ -61,6 +81,50 @@ class QueueService:
             raise NotFoundError(f"Queue {queue_id} not found")
         return queue
 
+    def _require_owner(self, queue: Queue, owner_id: str) -> None:
+        if queue.owner_id != owner_id:
+            raise ForbiddenError("You do not own this queue")
+
+    def _require_token(self, token_id: str) -> Token:
+        token = self._repo.get_token(token_id)
+        if token is None:
+            raise NotFoundError(f"Token {token_id} not found")
+        return token
+
+    def _ensure_no_active_token(self, queue_id: str, queue_date: str) -> None:
+        tokens = self._repo.list_tokens(queue_id, queue_date)
+        active = next((t for t in tokens if t.status in ACTIVE_TOKEN_STATUSES), None)
+        if active is not None:
+            raise InvalidTransitionError(
+                f"Token {active.display_code} is currently {active.status.lower()}; "
+                "complete or skip it before calling another"
+            )
+
+    def _transition(
+        self,
+        token: Token,
+        target: TokenStatus,
+        *,
+        called_at_now: bool = False,
+        started_at_now: bool = False,
+        completed_at_now: bool = False,
+    ) -> Token:
+        allowed = ALLOWED_TRANSITIONS[token.status]
+        if target not in allowed:
+            raise InvalidTransitionError(
+                f"Cannot move token from {token.status} to {target}"
+            )
+        now = self._clock.now()
+        updated = replace(
+            token,
+            status=target,
+            called_at=now if called_at_now else token.called_at,
+            started_at=now if started_at_now else token.started_at,
+            completed_at=now if completed_at_now else token.completed_at,
+        )
+        self._repo.save_token(updated, expected_status=token.status)
+        return updated
+
     def join_queue(
         self,
         queue_id: str,
@@ -99,3 +163,59 @@ class QueueService:
         self._repo.save_token(token)
         position = len(waiting_tokens) + 1
         return JoinResult(token=token, position=position)
+
+    def call_next(self, queue_id: str, owner_id: str) -> Token | None:
+        """Call the next waiting token for today, or return None if none are waiting."""
+        queue = self._require_queue(queue_id)
+        self._require_owner(queue, owner_id)
+        today = queue_date_for(self._clock.now(), queue.timezone)
+        self._ensure_no_active_token(queue_id, today)
+
+        waiting = [
+            t
+            for t in self._repo.list_tokens(queue_id, today)
+            if t.status == TokenStatus.WAITING
+        ]
+        if not waiting:
+            return None
+        next_token = min(waiting, key=lambda t: t.number)
+        return self._transition(next_token, TokenStatus.CALLED, called_at_now=True)
+
+    def start_serving(self, token_id: str, owner_id: str) -> Token:
+        """Move a CALLED token to SERVING."""
+        token = self._require_token(token_id)
+        queue = self._require_queue(token.queue_id)
+        self._require_owner(queue, owner_id)
+        return self._transition(token, TokenStatus.SERVING, started_at_now=True)
+
+    def complete(self, token_id: str, owner_id: str) -> Token:
+        """Move a SERVING token to COMPLETED."""
+        token = self._require_token(token_id)
+        queue = self._require_queue(token.queue_id)
+        self._require_owner(queue, owner_id)
+        return self._transition(token, TokenStatus.COMPLETED, completed_at_now=True)
+
+    def skip(self, token_id: str, owner_id: str) -> Token:
+        """Mark a CALLED token as SKIPPED (no-show)."""
+        token = self._require_token(token_id)
+        queue = self._require_queue(token.queue_id)
+        self._require_owner(queue, owner_id)
+        return self._transition(token, TokenStatus.SKIPPED)
+
+    def recall(self, token_id: str, owner_id: str) -> Token:
+        """Call a SKIPPED token again when no other token is active."""
+        token = self._require_token(token_id)
+        queue = self._require_queue(token.queue_id)
+        self._require_owner(queue, owner_id)
+        if token.status != TokenStatus.SKIPPED:
+            raise InvalidTransitionError(
+                f"Only SKIPPED tokens can be recalled (current status: {token.status})"
+            )
+        today = queue_date_for(self._clock.now(), queue.timezone)
+        self._ensure_no_active_token(token.queue_id, today)
+        return self._transition(token, TokenStatus.CALLED, called_at_now=True)
+
+    def cancel(self, token_id: str) -> Token:
+        """Allow a visitor (or staff) to cancel a WAITING or CALLED token."""
+        token = self._require_token(token_id)
+        return self._transition(token, TokenStatus.CANCELLED)
