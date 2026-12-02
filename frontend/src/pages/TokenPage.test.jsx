@@ -173,4 +173,24 @@ describe("TokenPage", () => {
       await screen.findByRole("heading", { name: "Token not found" })
     ).toBeInTheDocument();
   });
+
+  it("announces token status via aria-live polite region and updates document title", async () => {
+    vi.spyOn(visitorApi, "getToken").mockResolvedValueOnce(
+      baseToken({ status: "CALLED", position: 0 })
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/t/tok_1"]}>
+        <Routes>
+          <Route path="/t/:tokenId" element={<TokenPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const liveRegion = await screen.findByText(
+      /token a-004 called\. go to counter\./i
+    );
+    expect(liveRegion).toHaveAttribute("aria-live", "polite");
+    expect(document.title).toContain("IT'S YOUR TURN (A-004)");
+  });
 });

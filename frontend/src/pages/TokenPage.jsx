@@ -106,11 +106,18 @@ export function TokenPage() {
       return;
     }
     if (!data) return;
+    document.title =
+      data.status === "CALLED"
+        ? `IT'S YOUR TURN (${data.displayCode}) — WaitLess`
+        : `${data.displayCode} (${data.status}) — WaitLess`;
     if (FINISHED_STATUSES.has(data.status)) {
       clearActiveTokenId();
     } else {
       setActiveTokenId(data.tokenId);
     }
+    return () => {
+      document.title = "WaitLess — Virtual Queue & Token System";
+    };
   }, [data, error]);
 
   async function handleConfirmCancel() {
@@ -154,8 +161,16 @@ export function TokenPage() {
   const canCancel = CANCELLABLE_STATUSES.has(data.status);
   const showReconnecting = isBrowserOffline || Boolean(error);
 
+  const liveAnnouncement =
+    data.status === "CALLED"
+      ? `Token ${data.displayCode} called. Go to counter.`
+      : `Token ${data.displayCode} status ${data.status}, ${peopleAhead} ahead.`;
+
   return (
     <div className="stack-md">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
       {showReconnecting && (
         <Toast
           tone="warn"
