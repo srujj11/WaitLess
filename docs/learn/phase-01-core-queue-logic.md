@@ -148,3 +148,64 @@ Different people need different windows into the same queue: a visitor wants to 
 ### Where to find it in the code
 - `backend/src/waitless/domain/service.py` — `QueueStatusView`, `TokenStatusView`, `TodaySummaryView`, and management/view methods.
 - `backend/tests/test_queue_views_and_management.py` — tests covering creation, updates, ownership checks, and all view summaries.
+
+## Part 1.9 — Tiny demo + explanation
+### What we built (in simple words)
+To prove the whole "brain" works together without any web browser or cloud account, we built a small text demo (`backend/scripts/demo_cli.py`). It creates a clinic queue, joins 5 visitors (including a priority senior citizen), serves the priority visitor in 4 minutes, calls the next visitor, and prints everyone's updated position, wait time, and daily summary.
+
+### How it works, step by step
+1. `demo_cli.py` wires `QueueService` with `InMemoryRepository` and `FakeClock`.
+2. Five visitors join; priority visitor `A-004 Dev (Senior)` jumps to position 1.
+3. Staff calls next (`A-004`), starts serving, advances the fake clock by 4 minutes, and completes `A-004`.
+4. The ETA automatically updates from the 5-minute default to `4.0` minutes for `A-002`, `A-003`, and `A-005`.
+
+### Words you should know
+- **End-to-end walkthrough** — running multiple features together in sequence (create → join → call → start → complete → summary) to see the whole flow work.
+
+### Where to find it in the code
+- `backend/scripts/demo_cli.py` — runnable Phase 1 CLI demo.
+
+---
+
+## Interview questions & simple answers
+
+### Q1. What is a state machine? Why did we model a token as one? *(Concept)*
+**Answer:** A state machine is a fixed set of states plus a rulebook saying which moves between states are legal. In WaitLess (`ALLOWED_TRANSITIONS` in `domain/service.py`), a token can go `WAITING → CALLED → SERVING → COMPLETED` (or `SKIPPED`/`CANCELLED`), which prevents bugs like completing a `WAITING` token that was never called or recalling a `COMPLETED` token.
+
+### Q2. Why keep business rules separate from the database and web code? *(About our project)*
+**Answer:** Everything inside `backend/src/waitless/domain/` is pure Python with zero `boto3` or HTTP imports. That lets all 72 backend unit tests run in under a second locally without AWS, and lets us reuse the exact same `QueueService` with both our Phase 2 local dev server and AWS Lambda.
+
+### Q3. What is the repository pattern? What do we gain from it? *(Concept)*
+**Answer:** The repository pattern puts all database operations behind a shared contract (`QueueRepository` in `repositories/base.py`). Our `QueueService` only talks to that interface, so we can run locally with `InMemoryRepository` now and swap in `DynamoRepository` in Phase 2 without changing a single line of business logic.
+
+### Q4. Why do we pass a clock into the service instead of calling `datetime.now()`? *(About our project)*
+**Answer:** In `QueueService(repo, clock)`, injecting `FakeClock` lets tests jump straight to `18:30 UTC` (midnight IST) or fast-forward 4 minutes of consultation time without sleeping or waiting for real midnight. It makes time-based bugs easy to test deterministically.
+
+### Q5. Explain how the wait-time estimate works. What are its weaknesses? How would you improve it? *(About our project)*
+**Answer:** `average_service_minutes()` in `domain/eta.py` takes the rolling median of the last 10 completed tokens' `completed_at - started_at` durations (falling back to `queue.default_service_minutes` when none are done yet), and `estimate_wait_minutes()` multiplies people ahead by that median and rounds up. Its weakness is that a single median doesn't know if afternoons are slower than mornings or if one doctor takes a break; we can improve it in Phase 8 using hour-of-day history.
+
+### Q6. How do priority tokens work, and how could someone abuse them? *(About our project)*
+**Answer:** `ordered_waiting_tokens()` sorts `WAITING` tokens by `(not token.is_priority, token.number)`, so priority visitors jump ahead of normal waiting tokens while never displacing someone already `CALLED` or `SERVING`. Since anyone could tick the priority box online, real clinics must verify eligibility (such as age or medical need) at the counter when calling them.
+
+### Q7. Why do token numbers restart every day, and how do we decide "today" for a clinic in India? *(About our project)*
+**Answer:** Clinics want simple daily slips like `A-001, A-002...` each morning rather than `A-48291`. `queue_date_for(now, queue.timezone)` converts UTC into the queue's local timezone (default `Asia/Kolkata`) using `zoneinfo`, so the date flips at midnight IST (`18:30 UTC`) rather than UTC midnight.
+
+### Q8. What happens if two staff members click "Call next" at the same moment? *(What if / scenario)*
+**Answer:** In our `InMemoryRepository` (and in DynamoDB in Phase 2), `save_token(updated, expected_status=token.status)` checks that the token is still `WAITING` when saving; the second concurrent request fails with `ConflictError` instead of giving two staff the same token.
+
+### Q9. What is a unit test? What is the difference from an integration test? *(Concept)*
+**Answer:** A unit test checks one small piece of logic in isolation (for example `test_eta.py` testing `estimate_wait_minutes()` with `FakeClock`). An integration test checks multiple real parts working together—like testing `QueueService` wired to real `DynamoRepository` (via `moto`) or API handlers wired to storage in Phase 2.
+
+### Q10. What is a dataclass and an enum in Python, and why did we use them? *(Concept)*
+**Answer:** `@dataclass` automatically builds clean data objects like `Queue` and `Token` without repetitive constructor code, while `StrEnum` restricts fields like `QueueStatus` and `TokenStatus` to fixed valid words (`OPEN`, `PAUSED`, `CLOSED`, `WAITING`, etc.) so typos fail fast.
+
+### Q11. How do you test code that depends on the current time? *(What if / scenario)*
+**Answer:** Never call `datetime.now()` directly inside domain logic. Instead, inject a `Clock` interface (`common/clock.py`) and pass `FakeClock` in tests so you can `set()` or `advance()` time across midnight boundaries or service durations reproducibly.
+
+### Q12. If the queue is empty and staff press "Call next", what should happen and why? *(About our project)*
+**Answer:** `QueueService.call_next()` returns `None` instead of crashing or changing any state. Clicking "Call next" when nobody is waiting is a normal everyday situation at a counter, so the API and UI can simply tell the staff member "Nobody is waiting."
+
+---
+
+## 30-second pitch for this phase
+> "In Phase 1, I built WaitLess's pure-Python queue engine with zero cloud dependencies so it's fast and easy to test. It models tokens as a strict state machine (`WAITING → CALLED → SERVING → COMPLETED`, plus `SKIPPED` and `CANCELLED`), resets numbering at each queue's local midnight (`Asia/Kolkata`), supports priority ordering without interrupting active visitors, estimates wait times using a rolling median to resist outliers, and hits 97% statement coverage across `domain/`."

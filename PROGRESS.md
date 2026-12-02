@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 1, Part 1.9
+**Current:** Phase 1 complete (ready for Phase 2)
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -21,7 +21,7 @@
 - [x] 1.6 Priority tokens and fair ordering (commit f10b806)
 - [x] 1.7 Wait time estimate (ETA) (commit 9aab864)
 - [x] 1.8 Queue-level views and stats (commit b5ab11e)
-- [ ] 1.9 Tiny demo + explanation
+- [x] 1.9 Tiny demo + explanation (commit 92cab34)
 
 ## Phase 2 — Database & API
 - [ ] 2.1 Data model design
