@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 3, Part 3.6
+**Current:** Phase 3 complete (ready for Phase 4)
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -38,8 +38,8 @@
 - [x] 3.3 Queue landing and join page (commit 5f4d890)
 - [x] 3.4 Live token page (commit 6899434)
 - [x] 3.5 Cancel and edge cases (commit 476500a)
-- [ ] 3.6 Accessibility and responsive polish
-- [ ] 3.7 Explanation
+- [x] 3.6 Accessibility and responsive polish (commit 06861f0)
+- [x] 3.7 Explanation (this commit)
 
 ## Phase 4 — Staff Dashboard & Display Board
 - [ ] 4.1 Auth layer (dev mode + Cognito placeholder)

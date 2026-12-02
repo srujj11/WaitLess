@@ -97,3 +97,67 @@ Real life is messy: people change their mind and leave the line, clinic wifi dro
 - `frontend/public/manifest.webmanifest` & `icon.svg` — PWA metadata and icon.
 - `frontend/index.html` — manifest link and mobile meta tags.
 - `frontend/src/pages/TokenPage.test.jsx` — tests for cancel, offline fallback, paused queue, and 404.
+
+## Part 3.6 & 3.7 — Accessibility, responsive polish, and wrap-up
+### What we built (in simple words)
+Good apps work for everyone—whether someone is using a small 360px Android phone in bright sunlight, navigating only with a keyboard, or listening with a screen reader. We added a "Skip to content" link, strong `:focus-visible` outlines, 44px minimum button heights, a screen-reader `aria-live="polite"` announcement when token status changes, dynamic browser tab titles (`IT'S YOUR TURN (A-004) — WaitLess`), and responsive breakpoints for 360px, 768px, and 1280px screens.
+
+### How it works, step by step
+1. `Layout.jsx` renders a `.skip-link` that appears on Tab press so keyboard users can jump straight to `#main-content`.
+2. `TokenPage.jsx` updates `document.title` and renders a visually hidden `.sr-only` region with `aria-live="polite"` so screen readers announce turns automatically.
+3. `global.css` sets `overflow-x: hidden`, 44px tap targets on `.ui-btn` and `.ui-input`, and centered container widths at `768px` (`40rem`) and `1280px` (`44rem`).
+4. **Honest audit note:** Automated Vitest + Testing Library tests verify labels, `role="alert"`, `role="status"`, and `aria-live="polite"` in DOM; manual visual viewport checks (`360px`, `768px`, `1280px`) and Lighthouse scores should be measured locally in Chrome DevTools (not yet run, so no scores are claimed here).
+
+### Words you should know
+- **`aria-live="polite"`** — an HTML attribute telling screen readers to speak updates automatically without interrupting what the user is currently reading.
+- **Tap target (`44px`)** — making buttons and checkboxes at least `44×44px` so fingers don't tap the wrong thing on a phone.
+
+### Where to find it in the code
+- `frontend/src/components/Layout.jsx` — skip link and `#main-content` landmark.
+- `frontend/src/styles/global.css` — `:focus-visible`, `.sr-only`, `.skip-link`, and responsive breakpoints.
+- `frontend/src/pages/TokenPage.jsx` & `TokenPage.test.jsx` — `aria-live="polite"` region and dynamic `document.title`.
+
+---
+
+## Interview questions & simple answers
+
+### Q1. What is React? What are components, props, state and hooks? *(Concept)*
+**Answer:** React is a JavaScript library for building user interfaces out of reusable pieces called components (like our `Button` and `StatusBadge`). **Props** are read-only inputs passed into a component (like `status="CALLED"`), **state** (`useState`) is data that changes over time inside a component (like `visitorName`), and **hooks** (`useState`, `useEffect`, `useTokenStatus`) let function components manage state and side effects like fetching data.
+
+### Q2. What is a custom hook? Explain `useTokenStatus`. *(About our project)*
+**Answer:** A custom hook is a reusable JavaScript function starting with `use` that bundles React hooks together. Our `useTokenStatus(tokenId)` in `src/hooks/useTokenStatus.js` fetches the token, polls every 5 seconds, pauses when the browser tab is hidden, stops when `COMPLETED`/`CANCELLED`, and returns `{ data, error, loading, connectionMode, refresh }`.
+
+### Q3. How does polling work, and what are its drawbacks? What would you use instead? *(About our project)*
+**Answer:** Polling asks the backend `GET /tokens/{tokenId}` on a timer every 5 seconds. Its drawbacks are wasted requests when nothing changed and up to 5 seconds of delay before the visitor sees "Called". In Phase 6, we will replace polling with an API Gateway **WebSocket** push while keeping `useTokenStatus`'s return shape and polling as the fallback.
+
+### Q4. Why do we pause polling when the tab is hidden? *(About our project)*
+**Answer:** If a visitor switches to WhatsApp or locks their phone, `document.visibilityState` becomes `"hidden"`. Pausing the `setInterval` timer saves phone battery and avoids useless Lambda/API Gateway calls, and `visibilitychange` immediately refreshes when they switch back.
+
+### Q5. How do you handle loading, empty and error states, and why does it matter? *(About our project)*
+**Answer:** Every screen handles each state explicitly: `<Spinner />` while loading, friendly messages when a queue is `PAUSED`/`CLOSED` or `404` not found, and `<ErrorMessage onRetry={...} />` on failures. On `TokenPage`, if polling fails after initial load, we keep the last-known token visible under a `"Reconnecting…"` banner so a temporary clinic Wi-Fi drop doesn't hide the visitor's ticket number.
+
+### Q6. What does "mobile-first" mean and how did you apply it? *(Concept)*
+**Answer:** Mobile-first means writing CSS for small phones (360px wide) as the baseline and only adding `@media (min-width: 768px)` / `1280px` rules for larger screens. We used large `clamp(...)` typography for the token number, single-column stacking, `44px` minimum tap targets, and zero horizontal scrolling.
+
+### Q7. Why did we store the token id in `localStorage`? What are the risks? *(About our project)*
+**Answer:** Saving `waitless_active_token` in `localStorage` (`activeTokenStorage.js`) means a visitor who closes their browser and reopens WaitLess `/` is taken straight back to their live ticket, and we clear it automatically when `COMPLETED` or `CANCELLED`. The risk is that on a shared device/kiosk, the next person opening the browser could see the previous visitor's ticket—which is why we never store emails or sensitive info in `localStorage`.
+
+### Q8. What is an idempotency key on the frontend, and when is it generated? *(About our project)*
+**Answer:** `QueueJoinPage` generates one UUID key (`generateIdempotencyKey()`) in `idemKeyRef` per queue visit/submission attempt and sends it as `Idempotency-Key` in `joinQueue()`. If the visitor taps "Get my token" twice or retries after a timeout, the backend sees the same key and returns the existing token instead of issuing a second one.
+
+### Q9. How did you make the page accessible? Name three things. *(About our project)*
+**Answer:** (1) `StatusBadge` pairs colors with icons and text labels so color is never the only cue; (2) `TokenPage` uses an `aria-live="polite"` region so screen readers announce turn updates; (3) `Layout` provides a keyboard "Skip to content" link, explicit `<label htmlFor=...>` bindings, `:focus-visible` outlines, and `>= 44px` tap targets.
+
+### Q10. Why can't we hide secrets in frontend environment variables? *(What if / scenario)*
+**Answer:** Vite bundles `VITE_*` variables directly into static JavaScript files downloaded by every visitor's browser. Anyone opening DevTools → Sources or Network can read them, so only public values like `VITE_API_URL` belong there.
+
+### Q11. What is a PWA manifest? *(Concept)*
+**Answer:** `frontend/public/manifest.webmanifest` is a JSON file giving the browser WaitLess's name, icon (`icon.svg`), `start_url`, and theme color (`#0f766e`) so mobile users can tap "Add to Home Screen" without installing anything from an app store.
+
+### Q12. How would you test a component that depends on timers? *(What if / scenario)*
+**Answer:** In `useTokenStatus.test.js` and `TokenPage.test.jsx`, we call `vi.useFakeTimers()` and `await act(async () => { await vi.advanceTimersByTimeAsync(5000); })`, letting tests jump forward 5 or 15 seconds instantaneously without actually waiting in real time.
+
+---
+
+## 30-second pitch for this phase
+> "In Phase 3, I built WaitLess's mobile-first React visitor app so anyone can scan a QR link (`/q/:queueId`), join without logging in using an idempotent submit, and track their live ticket (`/t/:tokenId`). It polls every 5 seconds via a reusable `useTokenStatus` hook (designed so Phase 6 WebSockets drop right in), pauses when the tab is hidden, preserves the last-known ticket offline, persists active tokens in `localStorage`, and includes keyboard/screen-reader accessibility and a PWA manifest."
