@@ -1,5 +1,7 @@
 # WaitLess
 
+[![CI](https://github.com/srujj11/WaitLess/actions/workflows/ci.yml/badge.svg)](https://github.com/srujj11/WaitLess/actions/workflows/ci.yml)
+
 Cloud-based Virtual Queue & Token System for clinics, hospitals, banks, and government offices.
 
 > Status: Work in progress (Phase 0 — Foundation).
