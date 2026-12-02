@@ -61,3 +61,22 @@ An AWS Lambda function receives a raw dictionary called an `event` from API Gate
 - `backend/src/waitless/common/auth.py` — `get_current_user`.
 - `backend/src/waitless/common/logging.py` & `wiring.py` — JSON request logger and `wire()`.
 - `backend/tests/test_handler_toolkit.py` — unit tests for parsing, error mapping, CORS, auth, and wiring.
+
+## Part 2.4 — Public endpoints (visitor side)
+### What we built (in simple words)
+Visitors do not create accounts—they simply scan a QR code or open a link. We built the four public API routes (`GET /queues/{queueId}`, `POST /queues/{queueId}/tokens`, `GET /tokens/{tokenId}`, `POST /tokens/{tokenId}/cancel`) and added support for an `Idempotency-Key` header so if a visitor taps "Join" twice on a shaky phone connection, they still get only one ticket.
+
+### How it works, step by step
+1. `GET /queues/{queueId}` returns public queue info (`nowServing`, `nextUp` codes, `waitingCount`, ETA) and never includes any visitor's name or email.
+2. `POST /queues/{queueId}/tokens` checks `Idempotency-Key` first; if seen before, it returns the existing token (`200`) instead of minting a duplicate (`201`).
+3. `GET /tokens/{tokenId}` returns live position, ETA, and `isYourTurn` without exposing the visitor's email.
+4. `POST /tokens/{tokenId}/cancel` lets the visitor leave the queue, returning `409` if already cancelled or completed.
+
+### Words you should know
+- **Idempotency** — repeating the exact same request multiple times produces the same result as running it once (no duplicate tickets on double-tap).
+- **Serializer** — a helper that converts internal Python dataclasses into clean camelCase JSON dictionaries for the web frontend.
+
+### Where to find it in the code
+- `backend/src/waitless/handlers/public.py` — `route_public_request()` and `lambda_handler()`.
+- `backend/src/waitless/common/serializers.py` — JSON payload formatters.
+- `backend/tests/test_public_handlers.py` — visitor flow, idempotency, privacy, and error tests.

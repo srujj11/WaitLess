@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 2, Part 2.4
+**Current:** Phase 2, Part 2.5
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -27,7 +27,7 @@
 - [x] 2.1 Data model design (commit 78c76da)
 - [x] 2.2 DynamoDB repository (commit d176b14)
 - [x] 2.3 Handler toolkit (commit 54bdf04)
-- [ ] 2.4 Public endpoints (visitor side)
+- [x] 2.4 Public endpoints (visitor side) (commit 8ee9819)
 - [ ] 2.5 Staff endpoints
 - [ ] 2.6 Local dev server
 - [ ] 2.7 API docs + explanation
