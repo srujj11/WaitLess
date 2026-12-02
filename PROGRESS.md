@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 4, Part 4.3
+**Current:** Phase 4, Part 4.4
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -44,7 +44,7 @@
 ## Phase 4 — Staff Dashboard & Display Board
 - [x] 4.1 Auth layer (dev mode + Cognito placeholder) (commit 778bfa0)
 - [x] 4.2 Queue management screens (commit b298f5b)
-- [ ] 4.3 Live control panel
+- [x] 4.3 Live control panel (commit 4b9b577)
 - [ ] 4.4 Summary strip
 - [ ] 4.5 TV display board
 - [ ] 4.6 Tests and polish

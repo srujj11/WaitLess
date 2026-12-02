@@ -39,3 +39,23 @@ Before running a line, staff need a home screen listing their counters (`/staff`
 ### Where to find it in the code
 - `frontend/src/pages/StaffDashboardPage.jsx` & `StaffDashboardPage.test.jsx` — staff queue list and empty state.
 - `frontend/src/pages/QueueFormPage.jsx` & `QueueFormPage.test.jsx` — create/edit form and Open/Pause/Close controls.
+
+## Part 4.3 — Live control panel (the main screen)
+### What we built (in simple words)
+This is the receptionist or doctor's main counter screen (`/staff/queues/:queueId`). It shows who is currently being served, enables only the legal next buttons (`Call next`, `Start`, `Complete`, `Skip`, `Recall`), lists waiting visitors in exact backend order with priority stars, prevents double-clicks, and supports `N` (call next) and `C` (complete) keyboard shortcuts.
+
+### How it works, step by step
+1. `useStaffQueue(queueId)` polls queue info, tokens, and summary every 5 seconds (pausing when the tab is hidden).
+2. `actionBusy` disables all buttons while an API call runs, and `runAction()` always calls `refresh()` afterward so the server remains the single source of truth instead of guessing state locally.
+3. The waiting list renders tokens in `waitingOrder` (priority first, then number) with how many minutes each visitor has waited.
+4. A `keydown` listener maps `N` to Call next and `C` to Complete—skipping whenever the user is typing inside an `<input>`, `<textarea>`, or `<select>`.
+
+### Words you should know
+- **Single source of truth** — re-fetching fresh state from the backend after every action so two staff screens never drift out of sync or show fake optimistic updates on a `409 Conflict`.
+- **Double-click guard (`actionBusy`)** — disabling buttons during an in-flight request so rapid taps don't fire duplicate calls.
+
+### Where to find it in the code
+- `frontend/src/hooks/useStaffQueue.js` — 5-second staff polling hook.
+- `frontend/src/pages/StaffControlPanelPage.jsx` — Now Serving card, buttons, waiting/skipped lists, and shortcuts.
+- `frontend/src/utils/timeFormat.js` — `formatMinutesSince()` helper.
+- `frontend/src/pages/StaffControlPanelPage.test.jsx` — tests for button guards, priority order, shortcuts, and `409` errors.
