@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import * as visitorApi from "../api/visitorApi";
 import { Home } from "./Home";
 import { TokenPage } from "./TokenPage";
@@ -96,6 +97,80 @@ describe("TokenPage", () => {
 
     expect(
       await screen.findByText(/you were skipped — ask at the desk or rejoin/i)
+    ).toBeInTheDocument();
+  });
+
+  it("supports two-step leave-queue confirmation and cancels token", async () => {
+    const getTokenSpy = vi
+      .spyOn(visitorApi, "getToken")
+      .mockResolvedValueOnce(baseToken())
+      .mockResolvedValueOnce(baseToken({ status: "CANCELLED", position: 0 }));
+    const cancelSpy = vi
+      .spyOn(visitorApi, "cancelToken")
+      .mockResolvedValueOnce({ tokenId: "tok_1", status: "CANCELLED" });
+
+    render(
+      <MemoryRouter initialEntries={["/t/tok_1"]}>
+        <Routes>
+          <Route path="/t/:tokenId" element={<TokenPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Leave the queue" }));
+    expect(
+      screen.getByText(/are you sure you want to leave the queue/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes, leave queue" }));
+    expect(await screen.findByText("Token cancelled")).toBeInTheDocument();
+    expect(cancelSpy).toHaveBeenCalledWith("tok_1");
+    expect(getTokenSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps last known data and shows Reconnecting banner on offline/error", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(visitorApi, "getToken")
+      .mockResolvedValueOnce(baseToken({ queueStatus: "PAUSED" }))
+      .mockRejectedValueOnce(new ApiError(0, "NETWORK_ERROR", "Offline"));
+
+    render(
+      <MemoryRouter initialEntries={["/t/tok_1"]}>
+        <Routes>
+          <Route path="/t/:tokenId" element={<TokenPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText("A-004")).toBeInTheDocument();
+    expect(screen.getByText("Queue paused")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByText("Reconnecting…")).toBeInTheDocument();
+    expect(screen.getByText("A-004")).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("shows Token not found on 404", async () => {
+    vi.spyOn(visitorApi, "getToken").mockRejectedValueOnce(
+      new ApiError(404, "NOT_FOUND", "Token not found")
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/t/missing"]}>
+        <Routes>
+          <Route path="/t/:tokenId" element={<TokenPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Token not found" })
     ).toBeInTheDocument();
   });
 });

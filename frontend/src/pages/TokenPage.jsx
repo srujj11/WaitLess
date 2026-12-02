@@ -1,5 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { cancelToken } from "../api/visitorApi";
+import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
@@ -12,6 +14,7 @@ import {
 } from "../utils/activeTokenStorage";
 
 const FINISHED_STATUSES = new Set(["COMPLETED", "CANCELLED"]);
+const CANCELLABLE_STATUSES = new Set(["WAITING", "CALLED"]);
 
 function formatJoinedTime(iso) {
   if (!iso) return "—";
@@ -74,6 +77,29 @@ export function TokenPage() {
   const { data, error, loading, connectionMode, refresh } =
     useTokenStatus(tokenId);
 
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const [isBrowserOffline, setIsBrowserOffline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine === false : false
+  );
+
+  useEffect(() => {
+    function handleOffline() {
+      setIsBrowserOffline(true);
+    }
+    function handleOnline() {
+      setIsBrowserOffline(false);
+      refresh();
+    }
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [refresh]);
+
   useEffect(() => {
     if (error?.status === 404) {
       clearActiveTokenId();
@@ -86,6 +112,20 @@ export function TokenPage() {
       setActiveTokenId(data.tokenId);
     }
   }, [data, error]);
+
+  async function handleConfirmCancel() {
+    setCancelling(true);
+    setCancelError("");
+    try {
+      await cancelToken(tokenId);
+      setConfirmLeave(false);
+      await refresh();
+    } catch (err) {
+      setCancelError(err?.message || "Could not cancel your token.");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   if (loading && !data) {
     return <Spinner label="Loading your token..." />;
@@ -111,9 +151,34 @@ export function TokenPage() {
   const peopleAhead = data.position > 0 ? data.position - 1 : 0;
   const banner = getStateBanner(data);
   const isFinished = FINISHED_STATUSES.has(data.status);
+  const canCancel = CANCELLABLE_STATUSES.has(data.status);
+  const showReconnecting = isBrowserOffline || Boolean(error);
 
   return (
     <div className="stack-md">
+      {showReconnecting && (
+        <Toast
+          tone="warn"
+          title="Reconnecting…"
+          message="Showing your last known token status until connection returns."
+          action={
+            <div>
+              <Button variant="secondary" onClick={refresh}>
+                Retry now
+              </Button>
+            </div>
+          }
+        />
+      )}
+
+      {data.queueStatus === "PAUSED" && data.status === "WAITING" && (
+        <Toast
+          tone="info"
+          title="Queue paused"
+          message="New joins are paused, but existing tokens will still be served."
+        />
+      )}
+
       <Toast tone={banner.tone} title={banner.title} message={banner.message} />
 
       <Card className="token-hero">
@@ -142,6 +207,44 @@ export function TokenPage() {
             <p className="stat-label">Estimated wait</p>
           </div>
         </div>
+      )}
+
+      {canCancel && !confirmLeave && (
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={() => setConfirmLeave(true)}
+        >
+          Leave the queue
+        </Button>
+      )}
+
+      {canCancel && confirmLeave && (
+        <Card className="stack-sm">
+          <p style={{ margin: 0, fontWeight: 600 }}>
+            Are you sure you want to leave the queue?
+          </p>
+          <p className="ui-hint">You will lose your current spot.</p>
+          {cancelError && <ErrorMessage message={cancelError} />}
+          <div className="row-between">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConfirmLeave(false);
+                setCancelError("");
+              }}
+            >
+              Keep my spot
+            </Button>
+            <Button
+              variant="danger"
+              loading={cancelling}
+              onClick={handleConfirmCancel}
+            >
+              Yes, leave queue
+            </Button>
+          </div>
+        </Card>
       )}
 
       {data.status === "SKIPPED" && (
