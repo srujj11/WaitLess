@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 3, Part 3.5
+**Current:** Phase 3, Part 3.6
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -37,7 +37,7 @@
 - [x] 3.2 Design basics and shared components (commit 975aba8)
 - [x] 3.3 Queue landing and join page (commit 5f4d890)
 - [x] 3.4 Live token page (commit 6899434)
-- [ ] 3.5 Cancel and edge cases
+- [x] 3.5 Cancel and edge cases (commit 476500a)
 - [ ] 3.6 Accessibility and responsive polish
 - [ ] 3.7 Explanation
 

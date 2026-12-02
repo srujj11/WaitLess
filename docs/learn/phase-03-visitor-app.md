@@ -77,3 +77,23 @@ Once a visitor gets their ticket (`/t/<tokenId>`), they should see their number 
 - `frontend/src/hooks/useTokenStatus.js` & `useTokenStatus.test.js` — 5s polling hook and fake-timer tests.
 - `frontend/src/utils/activeTokenStorage.js` — `localStorage` helpers.
 - `frontend/src/pages/TokenPage.jsx` & `TokenPage.test.jsx` — live ticket view and state-specific banners.
+
+## Part 3.5 — Cancel and edge cases
+### What we built (in simple words)
+Real life is messy: people change their mind and leave the line, clinic wifi drops for 10 seconds, or staff pause the queue for lunch. We added a two-step "Leave the queue" confirmation so nobody cancels by accident, kept the visitor's last known ticket visible under a "Reconnecting…" banner when offline, showed a helpful notice if the queue pauses while waiting, and added a PWA manifest + icon so visitors can pin WaitLess to their phone home screen.
+
+### How it works, step by step
+1. Tapping "Leave the queue" reveals an inline confirmation ("Keep my spot" vs. "Yes, leave queue") before calling `cancelToken(tokenId)`.
+2. When `error` happens during polling *after* we already loaded `data`, `TokenPage` keeps showing the ticket instead of replacing the whole screen with an error box, and displays a "Reconnecting…" banner with "Retry now".
+3. `window` `offline`/`online` listeners immediately detect dropped connections and trigger a refresh once connectivity returns.
+4. `manifest.webmanifest` + `icon.svg` + meta tags in `index.html` give browsers an app name, icon, and theme color for "Add to Home Screen".
+
+### Words you should know
+- **PWA manifest (`manifest.webmanifest`)** — a small JSON file describing your web app's name, icon, and theme color so phones can install it like an app shortcut.
+- **Graceful degradation** — keeping useful last-known information visible when the network hiccups instead of showing a blank error page.
+
+### Where to find it in the code
+- `frontend/src/pages/TokenPage.jsx` — cancel confirmation, offline/paused banners, and 404 screen.
+- `frontend/public/manifest.webmanifest` & `icon.svg` — PWA metadata and icon.
+- `frontend/index.html` — manifest link and mobile meta tags.
+- `frontend/src/pages/TokenPage.test.jsx` — tests for cancel, offline fallback, paused queue, and 404.
