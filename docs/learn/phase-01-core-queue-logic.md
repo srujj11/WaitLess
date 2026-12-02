@@ -94,3 +94,21 @@ Think of traffic lights: green cannot jump straight to red without yellow, and a
 ### Where to find it in the code
 - `backend/src/waitless/domain/service.py` — `ALLOWED_TRANSITIONS`, `call_next`, `start_serving`, `complete`, `skip`, `recall`, `cancel`.
 - `backend/tests/test_state_machine.py` — table-driven tests for every valid and invalid transition.
+
+## Part 1.6 — Priority tokens and fair ordering
+### What we built (in simple words)
+At a hospital or bank, elderly or emergency visitors sometimes need priority—without interrupting whoever is already talking to the doctor or clerk. We added a sorting helper so priority tokens move ahead of normal `WAITING` tokens, while keeping their own first-come-first-served order, and added `get_position(token)` to tell each visitor their live place in line.
+
+### How it works, step by step
+1. `_waiting_sort_key` orders waiting tokens by `(not token.is_priority, token.number)`. Because `False < True` in Python, `is_priority=True` (`False`) sorts before `is_priority=False` (`True`), and ties break by lower `number`.
+2. `call_next` picks `ordered_waiting_tokens(...)[0]` instead of simply `min(number)`.
+3. Because `CALLED` and `SERVING` tokens are not in the `WAITING` list, a priority joiner never kicks out someone currently at the counter.
+4. `get_position(token)` returns `0` when a token is `CALLED`, `SERVING`, or finished, and `1..N` while waiting.
+
+### Words you should know
+- **Tuple sort key** — sorting by `(primary_rule, tie_breaker)` so priority goes first and daily ticket number breaks ties fairly.
+- **Self-reported priority trade-off** — visitors can tick "priority" when joining, so real clinics verify eligibility (ID/medical need) at the counter when calling them.
+
+### Where to find it in the code
+- `backend/src/waitless/domain/service.py` — `ordered_waiting_tokens()` and `QueueService.get_position()`.
+- `backend/tests/test_priority_and_position.py` — tests for priority ordering and active-token protection.
