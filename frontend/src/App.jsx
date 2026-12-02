@@ -4,6 +4,7 @@ import { Home } from "./pages/Home";
 import { NotFound } from "./pages/NotFound";
 import { QueueJoinPage } from "./pages/QueueJoinPage";
 import { Styleguide } from "./pages/Styleguide";
+import { TokenPage } from "./pages/TokenPage";
 
 export function App() {
   return (
@@ -11,6 +12,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/q/:queueId" element={<QueueJoinPage />} />
+        <Route path="/t/:tokenId" element={<TokenPage />} />
         {import.meta.env.DEV && (
           <Route path="/styleguide" element={<Styleguide />} />
         )}
