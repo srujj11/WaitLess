@@ -40,3 +40,21 @@ Think of a power plug and a wall socket: any appliance with the same plug works 
 - `backend/src/waitless/repositories/base.py` — `QueueRepository` abstract contract.
 - `backend/src/waitless/repositories/memory.py` — `InMemoryRepository` implementation.
 - `backend/tests/repository_contract.py` & `backend/tests/test_memory_repository.py` — shared contract tests.
+
+## Part 1.3 — Clock and queue day (time done right)
+### What we built (in simple words)
+A clinic in India starts a fresh token roll at midnight Indian time (`Asia/Kolkata`), not midnight in London (UTC). And if our code called the computer's real clock directly everywhere, testing "what happens at midnight?" would mean staying up until midnight! So we built a `Clock` plug: real code uses the real UTC clock, while tests plug in a `FakeClock` that we can jump to any minute we want.
+
+### How it works, step by step
+1. `Clock.now()` always returns a timezone-aware UTC time.
+2. `FakeClock` lets tests jump to `18:29 UTC` (which is `23:59` in India) and then advance 2 minutes to `18:31 UTC` (`00:01` the next day in India).
+3. `queue_date_for(now, timezone_name)` converts that UTC instant into the queue's local `YYYY-MM-DD` date using Python's `zoneinfo` (plus `tzdata` on Windows).
+
+### Words you should know
+- **Dependency injection** — passing a helper like `clock` into a class instead of creating it inside, so tests can swap in a fake version easily.
+- **Timezone-aware datetime** — a timestamp that knows which timezone it belongs to (UTC vs IST), preventing silent off-by-5.5-hour bugs.
+
+### Where to find it in the code
+- `backend/src/waitless/common/clock.py` — `Clock` and `FakeClock`.
+- `backend/src/waitless/domain/queue_day.py` — `queue_date_for()` and `validate_timezone()`.
+- `backend/tests/test_clock_and_queue_day.py` — midnight boundary tests for `Asia/Kolkata`.
