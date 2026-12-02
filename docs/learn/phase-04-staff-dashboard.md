@@ -59,3 +59,18 @@ This is the receptionist or doctor's main counter screen (`/staff/queues/:queueI
 - `frontend/src/pages/StaffControlPanelPage.jsx` — Now Serving card, buttons, waiting/skipped lists, and shortcuts.
 - `frontend/src/utils/timeFormat.js` — `formatMinutesSince()` helper.
 - `frontend/src/pages/StaffControlPanelPage.test.jsx` — tests for button guards, priority order, shortcuts, and `409` errors.
+
+## Part 4.4 — Summary strip
+### What we built (in simple words)
+At a glance, staff want to know how the day is going: how many patients have been served, how many are waiting, how many skipped or cancelled, and the current service speed. We added a compact `SummaryStrip` row at the top of the control panel powered by `GET /queues/:id/summary`.
+
+### How it works, step by step
+1. `SummaryStrip.jsx` renders 5 stat boxes (`Served today`, `Waiting now`, `Skipped`, `Cancelled`, `Avg service`) from `summary`.
+2. In `global.css`, `.summary-strip` displays 2 columns on narrow mobile screens and expands cleanly to 5 columns across tablet/desktop screens.
+
+### Words you should know
+- **KPI strip (Key Performance Indicator strip)** — a compact row of live numbers giving staff situational awareness without opening an analytics report.
+
+### Where to find it in the code
+- `frontend/src/components/SummaryStrip.jsx` — 5-metric summary row.
+- `frontend/src/pages/StaffControlPanelPage.test.jsx` — summary metrics test.
