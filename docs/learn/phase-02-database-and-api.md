@@ -80,3 +80,20 @@ Visitors do not create accounts—they simply scan a QR code or open a link. We 
 - `backend/src/waitless/handlers/public.py` — `route_public_request()` and `lambda_handler()`.
 - `backend/src/waitless/common/serializers.py` — JSON payload formatters.
 - `backend/tests/test_public_handlers.py` — visitor flow, idempotency, privacy, and error tests.
+
+## Part 2.5 — Staff endpoints
+### What we built (in simple words)
+Staff members need a private control desk to create queues, open/pause/close them, view today's visitor list, and call or complete tokens. We added 10 authenticated staff API routes in `handlers/staff.py`. Every single one checks *who* is calling (`401` if not logged in) and *whether they own that queue* (`403` if another staff member owns it).
+
+### How it works, step by step
+1. `get_current_user(req.raw_event)` runs at the top of `route_staff_request()`, rejecting unauthenticated requests with `401`.
+2. Queue management routes (`POST /queues`, `GET /my/queues`, `PATCH /queues/{queueId}`, `GET /queues/{queueId}/tokens`, `GET /queues/{queueId}/summary`) let owners configure queues and view today's visitors.
+3. Token action routes (`POST /queues/{queueId}/call-next`, plus `start`, `complete`, `skip`, `recall` on `/tokens/{tokenId}/...`) delegate directly to `QueueService`, returning `403` to non-owners and `409` on invalid state transitions.
+
+### Words you should know
+- **Authentication vs. Authorization** — Authentication (`401`) checks *who you are*; Authorization (`403`) checks *whether you are allowed to touch this queue*.
+- **Route dispatch table** — mapping `start`, `complete`, `skip`, and `recall` through a dictionary avoids four nearly identical blocks of code.
+
+### Where to find it in the code
+- `backend/src/waitless/handlers/staff.py` — `route_staff_request()` and `lambda_handler()`.
+- `backend/tests/test_staff_handlers.py` — tests covering all 10 routes, `401` unauthenticated, `403` wrong owner, and `409` invalid transitions.
