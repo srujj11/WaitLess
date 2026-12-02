@@ -130,3 +130,21 @@ Visitors hate guessing how long they will wait. Imagine watching the last 10 cus
 - `backend/src/waitless/domain/eta.py` — `average_service_minutes()` and `estimate_wait_minutes()`.
 - `docs/decisions/002-eta-median.md` — ADR explaining why we chose rolling median.
 - `backend/tests/test_eta.py` — tests for empty data, last-10 window, 90-min outlier, and rounding.
+
+## Part 1.8 — Queue-level views and stats
+### What we built (in simple words)
+Different people need different windows into the same queue: a visitor wants to know "how many people are ahead of me?", the waiting-room TV wants "Now serving: A-001", and the clinic staff want to create queues, pause joining during lunch, and see how many patients were served today. We added read views (`get_queue_status`, `get_token_status`, `list_today_tokens`, `get_today_summary`) and queue management (`create_queue`, `list_my_queues`, `set_queue_status`, `update_queue`) with strict owner checks.
+
+### How it works, step by step
+1. `create_queue()` validates prefix (1–3 letters), timezone, and limits, and generates a `Queue` owned by `owner_id`.
+2. `get_queue_status()` returns public info (`now_serving`, `next_up` codes, `waiting_count`, ETA) without any visitor names or emails.
+3. `get_token_status()` computes a single visitor's live `position`, `estimated_wait_minutes`, and `is_your_turn` flag.
+4. `list_today_tokens()`, `get_today_summary()`, `set_queue_status()`, and `update_queue()` all run `_require_owner()` so one staff member can never view or modify another's queue.
+
+### Words you should know
+- **View / DTO (Data Transfer Object)** — a focused return object shaped specifically for one caller (public screen vs. visitor vs. staff) instead of dumping raw database records.
+- **Authorization (owner check)** — verifying *who owns* a resource before allowing a read or change.
+
+### Where to find it in the code
+- `backend/src/waitless/domain/service.py` — `QueueStatusView`, `TokenStatusView`, `TodaySummaryView`, and management/view methods.
+- `backend/tests/test_queue_views_and_management.py` — tests covering creation, updates, ownership checks, and all view summaries.
