@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 3, Part 3.3
+**Current:** Phase 3, Part 3.4
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -35,7 +35,7 @@
 ## Phase 3 — Visitor App
 - [x] 3.1 API client and config (commit 317efeb)
 - [x] 3.2 Design basics and shared components (commit 975aba8)
-- [ ] 3.3 Queue landing and join page
+- [x] 3.3 Queue landing and join page (commit 5f4d890)
 - [ ] 3.4 Live token page
 - [ ] 3.5 Cancel and edge cases
 - [ ] 3.6 Accessibility and responsive polish

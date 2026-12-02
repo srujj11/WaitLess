@@ -39,3 +39,22 @@ A nervous patient holding a phone wants big readable text, high-contrast buttons
 - `frontend/src/styles/tokens.css` & `global.css` — variables and responsive layout rules.
 - `frontend/src/components/` — `Button`, `Card`, `StatusBadge`, `Spinner`, `ErrorMessage`, `Toast`, `Layout`.
 - `frontend/src/components/SharedComponents.test.jsx` — tests for `StatusBadge` and `Button`.
+
+## Part 3.3 — Queue landing and join page
+### What we built (in simple words)
+When a visitor scans a clinic's QR code, their phone opens `/q/<queueId>`. They immediately see the clinic name, whether the line is open, how many people are waiting, and the estimated wait—followed by a three-field join form (name, optional email, and priority checkbox). For people typing a code manually, `/` provides a quick "Enter queue code" form.
+
+### How it works, step by step
+1. `QueueJoinPage.jsx` loads public queue info via `getQueue(queueId)` and handles loading, 404 not-found, `PAUSED`, and `CLOSED` states cleanly.
+2. When the queue is `OPEN`, the join form validates the visitor's name (1–60 chars) and optional email before sending `joinQueue()`.
+3. An `Idempotency-Key` is generated once per queue visit in `idemKeyRef` so retrying a slow submission never creates duplicate tickets.
+4. On success, React Router navigates straight to `/t/<tokenId>`.
+
+### Words you should know
+- **Controlled form inputs** — React state (`useState`) holds what the user typed so we can validate and disable double-submissions easily.
+- **`useRef` for idempotency** — keeps the same `Idempotency-Key` across accidental double clicks without triggering extra re-renders.
+
+### Where to find it in the code
+- `frontend/src/pages/Home.jsx` — queue code entry form.
+- `frontend/src/pages/QueueJoinPage.jsx` — queue status summary and join form.
+- `frontend/src/pages/QueueJoinPage.test.jsx` — tests for validation, paused state, 404, and navigation.
