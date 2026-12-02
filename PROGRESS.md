@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 2, Part 2.7
+**Current:** Phase 2 complete (ready for Phase 3)
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -30,7 +30,7 @@
 - [x] 2.4 Public endpoints (visitor side) (commit 8ee9819)
 - [x] 2.5 Staff endpoints (commit cc2f670)
 - [x] 2.6 Local dev server (commit 0c234cb)
-- [ ] 2.7 API docs + explanation
+- [x] 2.7 API docs + explanation (commit c555417)
 
 ## Phase 3 — Visitor App
 - [ ] 3.1 API client and config

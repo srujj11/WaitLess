@@ -115,3 +115,65 @@ To build and test the frontend without creating any AWS account yet, we built a 
 - `backend/dev_server.py` — local `ThreadingHTTPServer` and `seed_demo_data()`.
 - `package.json` — `npm run dev:backend` shortcut running `dev_server.py --seed`.
 - `backend/tests/test_dev_server.py` — live HTTP integration test against `dev_server.py`.
+
+## Part 2.7 — API docs + explanation
+### What we built (in simple words)
+We wrote a complete menu (`docs/api.md`) showing every public and staff URL, the exact JSON sent and received, error codes, and copy-paste `curl` commands anyone can run against `npm run dev:backend`.
+
+### How it works, step by step
+1. `docs/api.md` documents all 4 public endpoints and 10 staff endpoints along with authentication modes (`X-Dev-User` locally vs. Cognito JWT in production).
+2. Every error response uses a predictable shape: `{"error": {"code": "...", "message": "..."}}`.
+
+### Words you should know
+- **REST-style API** — organizing web endpoints around resources (`/queues/{queueId}`, `/tokens/{tokenId}`) and HTTP verbs (`GET`, `POST`, `PATCH`).
+
+### Where to find it in the code
+- `docs/api.md` — full endpoint reference with `curl` examples.
+
+---
+
+## Interview questions & simple answers
+
+### Q1. Why DynamoDB here, when a traditional project uses MySQL? When would MySQL be the better choice? *(About our project)*
+**Answer:** WaitLess looks up items by exact keys (`queueId`, `queueDay`, or `tokenId`) and needs bursty morning scaling with zero idle server cost—which fits on-demand DynamoDB (`ap-south-1`). MySQL would be better if we needed complex multi-table SQL joins, ad-hoc reporting queries across arbitrary columns, or multi-row ACID transactions across many tables.
+
+### Q2. What are a partition key and a sort key? What are ours and why? *(About our project)*
+**Answer:** The partition key decides which storage bucket an item lives in, and the sort key orders items inside that bucket. In `waitless-tokens`, our partition key is `queueDay` (`"{queueId}#{YYYY-MM-DD}"`) and our sort key is `number` (`1, 2, 3...`), so each queue's daily tokens stay cleanly grouped and sorted by ticket number without scanning old days.
+
+### Q3. How do you generate unique, in-order token numbers when many people join at the same time? *(About our project)*
+**Answer:** `DynamoRepository.next_token_number()` runs `UpdateItem` with `ADD lastNumber :one` and `ReturnValues="UPDATED_NEW"` on `waitless-counters`. DynamoDB executes that increment atomically on the server, so even 50 simultaneous visitors get `1, 2, 3...` with zero duplicates.
+
+### Q4. What is a race condition? Show where one could happen in our project and how we prevent it. *(What if / scenario)*
+**Answer:** A race condition happens when two requests read the same state and try to act on it at the same time—like two receptionists clicking "Call next" when `A-001` is `WAITING`. In WaitLess, `save_token(..., expected_status=TokenStatus.WAITING)` uses a DynamoDB `ConditionExpression`; the first staff member succeeds, and the second gets `ConflictError` (`409`) instead of double-calling `A-001`.
+
+### Q5. What is a conditional write? *(Concept)*
+**Answer:** A conditional write tells the database: "only save this update if a rule about the current item is still true" (in our code, `attribute_exists(queueDay) AND #st = :expected`). If someone else changed the item first, DynamoDB rejects the write with `ConditionalCheckFailedException`.
+
+### Q6. Why Query instead of Scan? *(Concept)*
+**Answer:** `Query` jumps straight to one partition (`queueDay = "demo-clinic#2026-12-02"`), reading only today's tokens for that clinic. `Scan` reads every single item in the entire table across all clinics and all days, which becomes slow and expensive as data grows.
+
+### Q7. What is a GSI (secondary index) and why do we need one for `tokenId`? *(About our project)*
+**Answer:** A Global Secondary Index (GSI) maintains a second lookup map on a table using a different key. When a visitor opens `/tokens/{tokenId}`, they only have `tokenId`—not `queueDay` or `number`—so `tokenId-index` lets `get_token()` find their ticket directly without a table `Scan`.
+
+### Q8. What happens inside a Lambda handler when an API request arrives? What is an "event"? *(Concept)*
+**Answer:** API Gateway packages the incoming HTTP method, path, headers, query parameters, and body into a JSON dictionary called an `event` and passes it to `lambda_handler(event, context)`. Our `parse_event()` validates it, routes to `QueueService`, and returns `{"statusCode", "headers", "body"}`.
+
+### Q9. Explain HTTP status codes 200, 201, 400, 401, 403, 404, 409, 429, 500 using our API as examples. *(About our project)*
+**Answer:** `200` is success (`GET /queues/{id}` or idempotent replay), `201` is created (`POST /queues/{id}/tokens` or `POST /queues`), `400` is invalid input/JSON, `401` is missing auth (`GET /my/queues` with no header/JWT), `403` is valid login on someone else's queue, `404` is unknown queue/token, `409` is paused queue or invalid state transition/conflict, `429` is queue full (`maxWaiting`), and `500` is an unexpected internal error.
+
+### Q10. What is CORS and why does the browser care? *(Concept)*
+**Answer:** CORS (Cross-Origin Resource Sharing) is a browser security rule that blocks a webpage on one origin (like `http://localhost:5173`) from reading API responses from another origin (`http://localhost:8000` or API Gateway) unless the server explicitly returns `Access-Control-Allow-Origin` and handles `OPTIONS` preflight requests.
+
+### Q11. What is idempotency? Why does the join endpoint accept an idempotency key? *(About our project)*
+**Answer:** Idempotency means performing an operation multiple times with the same key creates only one effect. If a visitor taps "Join" twice on slow mobile data, `POST /queues/{id}/tokens` sends the same `Idempotency-Key`, finds the saved `tokenId` in `waitless-counters`, and returns the existing token instead of issuing two tickets.
+
+### Q12. How can the frontend developer work before any cloud exists? *(About our project)*
+**Answer:** Running `npm run dev:backend` starts `backend/dev_server.py --seed`, which adapts local HTTP requests into API Gateway v2 events and runs the real Lambda handlers against `InMemoryRepository` with `AUTH_MODE=dev` and `demo-clinic` pre-seeded.
+
+### Q13. Why do the Lambda handlers never reveal other visitors' names? *(What if / scenario)*
+**Answer:** Public queue status (`GET /queues/{queueId}`) is visible to anyone scanning a QR code or looking at a waiting-room TV. Returning only `nowServing` and `nextUp` token codes protects patient/visitor privacy while still showing live queue progress.
+
+---
+
+## 30-second pitch for this phase
+> "In Phase 2, I designed WaitLess's three-table DynamoDB schema with zero hot-path table scans, implemented `DynamoRepository` with atomic daily counters and conditional writes to prevent double-calling races, and verified it against the exact same repository contract test suite using `moto`. I built 14 REST endpoints across public and authenticated staff Lambda handlers with idempotent joins, structured JSON logging, and a standard-library `dev_server.py` so the frontend works locally with no AWS account."
