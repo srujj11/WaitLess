@@ -120,3 +120,66 @@ Even careful developers forget to run tests before pushing. Continuous Integrati
 ### Where to find it in the code
 - `.github/workflows/ci.yml` — GitHub Actions workflow definition.
 - `README.md` — CI status badge at the top of the file.
+
+## Part 0.7 — Architecture note and first explanation
+### What we built (in simple words)
+Before writing queue features, we drew the blueprint of the whole house and wrote down *why* we picked our building materials. We added an Architecture Decision Record (`001-tech-stack.md`) explaining why WaitLess uses serverless AWS + Python + React + DynamoDB instead of an always-on PHP + MySQL server, created `docs/architecture/overview.md` with our Mermaid system map, and updated `README.md` with the project vision.
+
+### How it works, step by step
+1. `docs/decisions/001-tech-stack.md` records the options we considered, our decision, and what we gained vs. gave up.
+2. `docs/architecture/overview.md` shows how Visitor phones, Staff dashboards, and TV boards connect through CloudFront, API Gateway, Lambda, DynamoDB, Cognito, SES, and EventBridge.
+3. `README.md` summarizes the WaitLess vision and how to install and test the project locally.
+
+### Words you should know
+- **ADR (Architecture Decision Record)** — a short note explaining *why* a team chose one technical option over another, including the trade-offs.
+- **Serverless** — running code on cloud functions (like AWS Lambda) where you don't manage an operating system and pay only when requests happen.
+
+### Where to find it in the code
+- `docs/decisions/001-tech-stack.md` — why we picked this stack.
+- `docs/architecture/overview.md` — system architecture diagram and overview.
+- `README.md` — project vision, quick start, and setup guide.
+
+---
+
+## Interview questions & simple answers
+
+### Q1. What is Git, and what is the difference between `commit` and `push`? *(Concept)*
+**Answer:** Git is a version-control system that tracks every change we make to our project files over time. A `commit` saves a snapshot locally on our own computer with a message (like `chore(backend): scaffold python package`), while `push` uploads our local commits to the remote repository on GitHub (`origin/main`) so others and GitHub Actions can see them.
+
+### Q2. What is a `.gitignore` and why must secrets never be committed? *(Concept)*
+**Answer:** A `.gitignore` file lists files and folders (like `backend/.venv/`, `frontend/node_modules/`, and `.env`) that Git should never track. We must never commit secrets like passwords or AWS keys because Git remembers every old snapshot forever—even if you delete a key in a later commit, anyone who reads the repo history can still steal it.
+
+### Q3. What does CI mean? What does our GitHub Action do? *(About our project)*
+**Answer:** CI stands for Continuous Integration—automatically checking every new commit in a clean environment so bugs don't slip in silently. In WaitLess, `.github/workflows/ci.yml` runs two jobs on every push or pull request to `main`: a Python 3.12 job that runs `ruff check .` and `pytest`, and a Node 20 job that runs `npm ci`, `npm run lint`, `npm test`, and `npm run build`.
+
+### Q4. Why did we use a virtual environment for Python? *(Concept)*
+**Answer:** A virtual environment (`backend/.venv`) gives WaitLess its own private folder of Python libraries (`pytest`, `ruff`, `tzdata`, etc.). That stops WaitLess's packages from clashing with other Python projects on the same Windows computer and keeps our dependencies clean and repeatable.
+
+### Q5. What is the difference between `package.json` and `requirements-dev.txt`? *(About our project)*
+**Answer:** `requirements-dev.txt` lists Python packages needed for developing and testing our backend (`pytest`, `ruff`, `moto[dynamodb]`, `boto3`, `tzdata`). WaitLess actually has two `package.json` files: `frontend/package.json` lists JavaScript libraries like React, Vite, and Vitest, while the root `package.json` gives us one-line commands (`npm run check`) to run both backend and frontend tasks together.
+
+### Q6. Why do we write tests from day one, even for tiny functions? *(About our project)*
+**Answer:** Writing `test_version.py` and `Home.test.jsx` on day one proves that `pytest`, `Vitest`, `jsdom`, and our GitHub Actions CI pipeline are wired correctly before any real complexity arrives. Once real queue rules are added in Phase 1, we already have a working safety net.
+
+### Q7. What are Conventional Commits and why use them? *(Concept)*
+**Answer:** Conventional Commits are short, structured commit messages like `feat(domain): ...`, `chore(backend): ...`, `ci: ...`, or `docs: ...`. They keep our Git history easy to scan in an interview and tell anyone reading the log whether a commit added a feature, fixed a bug, updated docs, or changed CI.
+
+### Q8. Why one repo for both frontend and backend (monorepo)? What are the downsides? *(About our project)*
+**Answer:** Putting `backend/`, `frontend/`, `infra/`, and `docs/` in one repo lets a single commit or pull request update an API change and the UI that calls it together, and one `npm run check` checks everything. The downside is that as a team grows, one repo can get large and CI might re-run unrelated jobs unless filtered by path.
+
+### Q9. Why did you choose serverless/AWS instead of a PHP + MySQL server like in a traditional setup? *(What if / scenario)*
+**Answer:** A clinic queue is busy in the morning and completely idle at night. With AWS Lambda and DynamoDB on-demand, WaitLess scales automatically during peak hours and costs nothing while idle, whereas an always-on server needs OS maintenance and charges even when nobody is using it. The trade-off is giving up SQL joins and having to design DynamoDB access patterns carefully upfront.
+
+### Q10. What is an ADR (Architecture Decision Record) and why write one? *(Concept)*
+**Answer:** An ADR is a short Markdown note—like our `docs/decisions/001-tech-stack.md`—that captures the context, options considered, final choice, and trade-offs of an important technical decision. Months later in an interview, it reminds you *why* you chose React/JavaScript/Lambda/DynamoDB instead of guessing.
+
+### Q11. What happens if a developer pushes broken code without running `npm run check` locally? *(What if / scenario)*
+**Answer:** Because `.github/workflows/ci.yml` runs `ruff`, `pytest`, `eslint`, `vitest`, and `vite build` on every push to `main`, GitHub Actions immediately flags the commit as failed so we catch and fix the issue before building more phases on top of broken code.
+
+### Q12. Why did we keep `domain/` separate inside `backend/src/waitless/domain/`? *(About our project)*
+**Answer:** Keeping `domain/` pure Python with zero AWS or HTTP imports means all core queue rules (tokens, priorities, ETA) can be tested in milliseconds without any cloud account, and can later be plugged into AWS Lambda or a local dev server without rewriting business logic.
+
+---
+
+## 30-second pitch for this phase
+> "In Phase 0, I set up WaitLess as a clean monorepo with separate `backend/` (Python 3.12, `pytest`, `ruff`) and `frontend/` (React 18, Vite, React Router, ESLint, Vitest) workspaces. I added cross-platform root scripts (`npm run check`) and a GitHub Actions CI pipeline that automatically lints, tests, and builds both stacks on every push, and documented our serverless AWS tech-stack trade-offs in an ADR."
