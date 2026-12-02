@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   callNextToken,
@@ -16,6 +16,16 @@ import { StatusBadge } from "../components/StatusBadge";
 import { useStaffQueue } from "../hooks/useStaffQueue";
 import { formatMinutesSince } from "../utils/timeFormat";
 
+function isTypingTarget(target) {
+  const tag = target?.tagName?.toUpperCase();
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    Boolean(target?.isContentEditable)
+  );
+}
+
 export function StaffControlPanelPage() {
   const { queueId } = useParams();
   const { getAuthHeaders } = useAuth();
@@ -32,35 +42,58 @@ export function StaffControlPanelPage() {
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  const tokenById = new Map(tokens.map((t) => [t.tokenId, t]));
+  const orderedWaiting = waitingOrder
+    .map((id) => tokenById.get(id))
+    .filter(Boolean);
+  const activeToken =
+    tokens.find((t) => t.status === "CALLED" || t.status === "SERVING") || null;
+  const skippedTokens = tokens.filter((t) => t.status === "SKIPPED");
+
+  const canCallNext = !actionBusy && !activeToken && orderedWaiting.length > 0;
+  const canStart = !actionBusy && activeToken?.status === "CALLED";
+  const canComplete = !actionBusy && activeToken?.status === "SERVING";
+  const canSkip = !actionBusy && activeToken?.status === "CALLED";
+
+  const runAction = useCallback(
+    async (fn) => {
+      setActionError("");
+      setActionBusy(true);
+      try {
+        await fn();
+      } catch (err) {
+        setActionError(err?.message || "Action failed. Refreshing queue state.");
+      } finally {
+        await refresh();
+        setActionBusy(false);
+      }
+    },
+    [refresh]
+  );
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (key === "n" && canCallNext) {
+        event.preventDefault();
+        runAction(() => callNextToken(queueId, getAuthHeaders()));
+      } else if (key === "c" && canComplete && activeToken) {
+        event.preventDefault();
+        runAction(() => completeToken(activeToken.tokenId, getAuthHeaders()));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeToken, canCallNext, canComplete, getAuthHeaders, queueId, runAction]);
+
   if (loading && !queue) {
     return <Spinner label="Loading control panel..." />;
   }
 
   if (error && !queue) {
     return <ErrorMessage message={error.message} onRetry={refresh} />;
-  }
-
-  const activeToken =
-    tokens.find((t) => t.status === "CALLED" || t.status === "SERVING") || null;
-  const skippedTokens = tokens.filter((t) => t.status === "SKIPPED");
-  const waitingCount = waitingOrder.length;
-
-  const canCallNext = !actionBusy && !activeToken && waitingCount > 0;
-  const canStart = !actionBusy && activeToken?.status === "CALLED";
-  const canComplete = !actionBusy && activeToken?.status === "SERVING";
-  const canSkip = !actionBusy && activeToken?.status === "CALLED";
-
-  async function runAction(fn) {
-    setActionError("");
-    setActionBusy(true);
-    try {
-      await fn();
-    } catch (err) {
-      setActionError(err?.message || "Action failed. Refreshing queue state.");
-    } finally {
-      await refresh();
-      setActionBusy(false);
-    }
   }
 
   const stateTimestamp =
@@ -107,28 +140,26 @@ export function StaffControlPanelPage() {
         </div>
 
         {activeToken ? (
-          <div className="stack-sm">
-            <div className="row-between">
-              <div>
-                <p className="token-code" style={{ fontSize: "2.5rem" }}>
-                  {activeToken.displayCode}
-                </p>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: "1.125rem" }}>
-                  {activeToken.visitorName}
-                </p>
-              </div>
-              <div className="stack-sm" style={{ alignItems: "flex-end" }}>
-                <StatusBadge status={activeToken.status} />
-                <span className="ui-hint">
-                  In state {formatMinutesSince(stateTimestamp)}
-                </span>
-              </div>
+          <div className="row-between">
+            <div>
+              <p className="token-code" style={{ fontSize: "2.5rem" }}>
+                {activeToken.displayCode}
+              </p>
+              <p style={{ margin: 0, fontWeight: 700, fontSize: "1.125rem" }}>
+                {activeToken.visitorName}
+              </p>
+            </div>
+            <div className="stack-sm" style={{ alignItems: "flex-end" }}>
+              <StatusBadge status={activeToken.status} />
+              <span className="ui-hint">
+                In state {formatMinutesSince(stateTimestamp)}
+              </span>
             </div>
           </div>
         ) : (
           <p className="ui-hint">
             No active token right now.{" "}
-            {waitingCount > 0
+            {orderedWaiting.length > 0
               ? "Click Call next to bring up the next visitor."
               : "Nobody is waiting yet."}
           </p>
@@ -172,6 +203,37 @@ export function StaffControlPanelPage() {
             Skip
           </Button>
         </div>
+
+        <p className="ui-hint">
+          Shortcuts: <kbd>N</kbd> Call next · <kbd>C</kbd> Complete
+        </p>
+      </Card>
+
+      <Card className="stack-sm">
+        <h2 style={{ margin: 0 }}>Waiting list ({orderedWaiting.length})</h2>
+        {orderedWaiting.length === 0 ? (
+          <p className="ui-hint">No visitors waiting right now.</p>
+        ) : (
+          <ul className="waiting-list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {orderedWaiting.map((tok, index) => (
+              <li key={tok.tokenId} className="waiting-row">
+                <div className="row-between">
+                  <div className="row-between" style={{ gap: "0.5rem" }}>
+                    <span className="ui-hint">#{index + 1}</span>
+                    <strong>{tok.displayCode}</strong>
+                    <span>{tok.visitorName}</span>
+                    {tok.isPriority && (
+                      <span className="ui-badge ui-badge--warn">★ Priority</span>
+                    )}
+                  </div>
+                  <span className="ui-hint">
+                    Waiting {formatMinutesSince(tok.createdAt)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       {skippedTokens.length > 0 && (
