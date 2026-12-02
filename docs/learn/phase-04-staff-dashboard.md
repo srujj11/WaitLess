@@ -74,3 +74,21 @@ At a glance, staff want to know how the day is going: how many patients have bee
 ### Where to find it in the code
 - `frontend/src/components/SummaryStrip.jsx` — 5-metric summary row.
 - `frontend/src/pages/StaffControlPanelPage.test.jsx` — summary metrics test.
+
+## Part 4.5 — TV display board
+### What we built (in simple words)
+A clinic waiting room has a TV mounted on the wall so people can look up and see which token is currently being called. We built `/board/:queueId` as a public, dark, high-contrast full-screen board readable from 5 meters away, showing **NOW SERVING** and the next 3 token codes—with **no visitor names** for privacy, a Fullscreen button, and an optional Web Audio chime that starts muted by default.
+
+### How it works, step by step
+1. `App.jsx` renders `/board/:queueId` outside `<Layout>` so no navigation bars waste TV screen space (`100vh` with `overflow: hidden`).
+2. `useBoardStatus(queueId)` polls `GET /queues/:id` every 4 seconds (pausing if hidden).
+3. `DisplayBoardPage` plays a gentle Web Audio API chime only when `soundEnabled` is turned on by a click and `nowServing` changes to a new token code.
+
+### Words you should know
+- **Autoplay restriction** — modern browsers block websites from playing sound until the user clicks a button, which is why the board chime starts muted with an "Enable chime" toggle.
+- **Privacy by design** — showing `A-003` instead of `"Asha Sharma"` on a public lobby TV protects patient/visitor privacy.
+
+### Where to find it in the code
+- `frontend/src/hooks/useBoardStatus.js` — 4-second board polling hook.
+- `frontend/src/pages/DisplayBoardPage.jsx` — full-screen board, Web Audio chime, and fullscreen toggle.
+- `frontend/src/pages/DisplayBoardPage.test.jsx` — tests verifying token-only display and muted-by-default sound button.
