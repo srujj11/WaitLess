@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 4, Part 4.6
+**Current:** Phase 4 complete (ready for Phase 5)
 **Last updated:** 2026-12-02
 
 ## Phase 0 — Foundation
@@ -47,8 +47,8 @@
 - [x] 4.3 Live control panel (commit 4b9b577)
 - [x] 4.4 Summary strip (commit 853be33)
 - [x] 4.5 TV display board (commit dec12f0)
-- [ ] 4.6 Tests and polish
-- [ ] 4.7 Explanation + demo script
+- [x] 4.6 Tests and polish (commit 229fdfe)
+- [x] 4.7 Explanation + demo script (commit c8d2cb8)
 
 ## Phase 5 — Cloud Deployment (AWS)
 - [ ] 5.0 AWS account, safety and tools

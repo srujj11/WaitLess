@@ -92,3 +92,65 @@ A clinic waiting room has a TV mounted on the wall so people can look up and see
 - `frontend/src/hooks/useBoardStatus.js` — 4-second board polling hook.
 - `frontend/src/pages/DisplayBoardPage.jsx` — full-screen board, Web Audio chime, and fullscreen toggle.
 - `frontend/src/pages/DisplayBoardPage.test.jsx` — tests verifying token-only display and muted-by-default sound button.
+
+## Part 4.6 & 4.7 — Tests, tablet polish, and local demo
+### What we built (in simple words)
+Staff often run the dashboard on a counter tablet instead of a phone or full laptop. We updated the action buttons (`Call next`, `Start`, `Complete`, `Skip`) into a responsive `.action-grid` (2×2 on phones, 4-across on tablets), added tests covering every control-panel state (`CALLED`, `SERVING`, `SKIPPED`, empty, error), and wrote a 5-step `docs/demo-local.md` script to show off the visitor phone + staff laptop + TV board working together locally.
+
+### How it works, step by step
+1. `global.css` renders `.action-grid` as 2 columns on `<768px` and 4 columns at `>=768px`, matching `.summary-strip`'s 2-column / 5-column tablet layout.
+2. `StaffControlPanelPage.jsx` uses a `shortcutRef` so `window` keyboard listeners never drop events during re-renders.
+3. `docs/demo-local.md` walks through running `npm run dev:backend` + `npm run dev:frontend` across three browser views.
+
+### Words you should know
+- **End-to-end local usability** — Phase 4 is the first milestone where the entire Visitor + Staff + TV Board loop runs completely locally with zero AWS setup.
+
+### Where to find it in the code
+- `frontend/src/styles/global.css` — `.action-grid` and tablet responsive rules.
+- `frontend/src/pages/StaffControlPanelPage.test.jsx` — tests for all token states and error handling.
+- `docs/demo-local.md` — 5-step local demo script.
+
+---
+
+## Interview questions & simple answers
+
+### Q1. Authentication vs authorization — what is the difference? Show an example from our app. *(Concept)*
+**Answer:** **Authentication** checks *who you are* (401 if not signed in)—for example signing in as `dev-staff-1` in `AuthContext` (or Cognito JWT in Phase 5). **Authorization** checks *whether you have permission* (403 if not)—for example `QueueService._require_owner()` verifying that `dev-staff-1` owns `demo-clinic` before allowing `call_next` or `PATCH /queues/{id}`.
+
+### Q2. What is a protected route and how did you build it? *(About our project)*
+**Answer:** A protected route (`ProtectedRoute.jsx`) wraps staff pages like `/staff` and `/staff/queues/:queueId`. It reads `user` from `useAuth()`, shows a spinner while loading, and redirects unauthenticated visitors to `<Navigate to="/staff/login" replace />` while remembering where they wanted to go.
+
+### Q3. What is a JWT, in simple words? *(Concept)*
+**Answer:** A JSON Web Token (JWT) is a digitally signed digital ID badge issued by an auth server like Amazon Cognito when staff log in. Every API request sends it in the `Authorization: Bearer ...` header, and API Gateway verifies the signature before passing the user's `sub` ID to our Lambda handler.
+
+### Q4. Why did we design `AuthProvider` with two modes? *(About our project)*
+**Answer:** Supporting both `dev` (`X-Dev-User` header) and `cognito` behind one `useAuth()` interface (`getAuthHeaders()`, `login()`, `logout()`) let us build and test the entire Staff Dashboard locally in Phase 4 before setting up an AWS account in Phase 5, without changing any dashboard components later.
+
+### Q5. Why do we re-fetch from the server after each action instead of updating the screen ourselves? *(About our project)*
+**Answer:** In `StaffControlPanelPage.jsx`, `runAction()` always calls `refresh()` in `finally` rather than guessing the next state locally. If two staff members act at once or a background update changed the queue, re-fetching guarantees the screen shows the server's true state (single source of truth).
+
+### Q6. How do you prevent a staff member double-clicking "Call next"? What does the backend do if it happens anyway? *(What if / scenario)*
+**Answer:** On the frontend, `actionBusy` disables all action buttons while `callNextToken()` is in flight. Even if two different staff laptops click "Call next" at the exact same millisecond, the backend's conditional write (`expected_status=WAITING`) fails the second request with `409 Conflict` instead of calling the same token twice.
+
+### Q7. Why does the TV board show only token codes and not names? *(About our project)*
+**Answer:** `/board/:queueId` is a public screen in a crowded clinic or bank waiting room. Showing only `A-003` and `nextUp` codes (and never calling any staff endpoint with visitor names) protects visitor privacy while keeping everyone informed.
+
+### Q8. Why is the TV chime muted by default? *(About our project)*
+**Answer:** Modern browsers block websites from playing audio automatically before a user interacts with the page. Starting `DisplayBoardPage` muted with an explicit **"Enable chime"** button gives browsers the required click gesture and avoids silent audio errors or annoying TVs that should stay quiet.
+
+### Q9. How did you decide which buttons are enabled at which moment? *(About our project)*
+**Answer:** The button rules match Phase 1's state machine: `Call next` and `Recall` require `!activeToken` (plus `waitingCount > 0` for `Call next`); `Start` and `Skip` require `activeToken.status === "CALLED"`; `Complete` requires `activeToken.status === "SERVING"`.
+
+### Q10. How would the dashboard change for a hospital with 20 counters? *(What if / scenario)*
+**Answer:** Each counter/doctor can be its own `Queue` (`OPD-1`, `OPD-2`, ...), or we could add a multi-counter **composite display board** (`/board/org/:orgId`) showing `Counter 1 → A-012 | Counter 2 → B-004` side by side, plus role-based access so supervisors can view all 20 queues at once.
+
+### Q11. How do you test a component that calls an API? *(Concept)*
+**Answer:** In Vitest (`StaffControlPanelPage.test.jsx`, `QueueFormPage.test.jsx`), we spy on and mock functions in `staffApi` and `visitorApi` (`vi.spyOn(staffApi, "callNextToken").mockResolvedValueOnce(...)`) and assert both what appears on screen and that the exact auth headers and payloads were sent.
+
+### Q12. What does "single source of truth" mean here? *(Concept)*
+**Answer:** It means the backend database (via `QueueService`)—not temporary React state in a browser tab—decides who is `CALLED`, `SERVING`, or `COMPLETED`. Whenever any action finishes or fails, `StaffControlPanelPage` refreshes from the server so the UI matches reality.
+
+---
+
+## 30-second pitch for this phase
+> "In Phase 4, I completed WaitLess's local application by building the protected Staff Dashboard (`/staff`), queue create/edit screens with Close confirmation, a live tablet-friendly Control Panel (`/staff/queues/:queueId`) with state-guarded actions, `N`/`C` keyboard shortcuts, a 5-metric daily summary strip, and a full-screen public TV Display Board (`/board/:queueId`) that shows token codes only (no names) with an opt-in Web Audio chime."
