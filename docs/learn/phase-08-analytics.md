@@ -31,3 +31,15 @@ Instead of scanning all tokens across every clinic, `QueueService.get_queue_anal
 - `backend/src/waitless/common/serializers.py` — `serialize_analytics` (strips `visitorName` & `visitorEmail`)
 - `backend/src/waitless/handlers/staff.py` — route validation, 30s memo cache
 - `infra/template.yaml`, `docs/api.md`, & `backend/tests/test_analytics_api.py`
+
+
+## Part 8.3 — Demo history generator
+### What we built (in simple words)
+`scripts/seed_history.py` creates deterministic synthetic history (morning rush around 9–11 AM, lunch dip around 1 PM, variable wait/service durations, and realistic skip/cancel rates) clearly tagged with **`[DEMO DATA]`** so nobody confuses synthetic numbers for real hospital patients.
+
+### Honest portfolio rule
+All demo dashboard figures come from generated synthetic data (`seed_history.py`) and must be labeled **Demo Data / Synthetic** whenever shown in screenshots, interviews, or resumes.
+
+### Where to find it in the code
+- `scripts/seed_history.py` (works locally or against DynamoDB with `--cloud` + confirmation)
+- `backend/dev_server.py` (`--seed-history` flag) & `backend/tests/test_seed_history.py`
