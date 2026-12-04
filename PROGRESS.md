@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 7, Part 7.5
+**Current:** Phase 7 complete (ready for Phase 8)
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -72,8 +72,8 @@
 - [x] 7.2 Email notifications with SES (commits 345c82f, 9a44734)
 - [x] 7.3 QR code poster (commit f9c1efc)
 - [x] 7.4 Auto no-show sweeper (commits 30e7ea9, dc3f53b)
-- [ ] 7.5 Cleanup and data lifecycle
-- [ ] 7.6 Explanation
+- [x] 7.5 Cleanup and data lifecycle (commits in Phase 7)
+- [x] 7.6 Explanation (this commit)
 
 ## Phase 8 — Analytics Dashboard
 - [ ] 8.1 Analytics calculations

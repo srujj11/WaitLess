@@ -64,3 +64,54 @@ An EventBridge Scheduler rule (`rate(1 minute)`) triggers `handlers/sweeper.py` 
 - `infra/template.yaml` — `QueuesTable` (`status-index`) and `SweeperFunction` (`ScheduleV2: rate(1 minute)`).
 - `backend/src/waitless/domain/service.py` — `sweep_expired_called_tokens()`.
 - `backend/src/waitless/handlers/sweeper.py` & `backend/tests/test_sweeper.py`
+
+
+## Part 7.5 — Cleanup and data lifecycle
+### What we built & decided (in simple words)
+We verified DynamoDB TTL settings across our tables (`30 days` on `TokensTable`, `2 hours` on `ConnectionsTable`, plus expiry on `CountersTable`) and documented WaitLess's complete personal data inventory and retention rules in [docs/privacy.md](../privacy.md).
+
+We intentionally left queue open/close controls manual for staff rather than adding timed auto-closing in the sweeper, because clinics and service desks frequently finish serving visitors slightly past nominal closing times—auto-closing mid-queue would disrupt active care.
+
+## Interview Questions & Answers (Phase 7)
+
+1. **What is event-driven architecture? Where do we use it?**  
+   Instead of having Service A call every downstream task synchronously inside one user click, Service A saves a state change and emits an event; independent workers react asynchronously. WaitLess uses event-driven design in `TokensTable` DynamoDB Streams triggering `NotifierFunction` for emails, and EventBridge Scheduler triggering `SweeperFunction` every minute.
+
+2. **What are DynamoDB Streams and why use them here instead of sending the email inside the "call next" request?**  
+   DynamoDB Streams emit an ordered log whenever items are created, updated, or deleted. Decoupling emails onto the stream keeps **Call next** fast (~milliseconds) even if SES is slow or returns a sandbox error, and lets us handle both `CALLED` and downstream position shifts (`Almost your turn`) in one place cleanly.
+
+3. **What is the SES sandbox? How would you go to production?**  
+   New AWS accounts start in the SES Sandbox (`ap-south-1`): you can only email addresses/domains you explicitly verified yourself, with low daily sending limits. To move to production, you verify a custom domain (`DKIM` + `SPF` DNS records), submit an AWS SES Production Access request explaining opt-in queue notifications and bounce handling, and configure suppression lists.
+
+4. **Why didn't we use SMS? What would be needed in India?**  
+   Sending transactional SMS in India legally requires **TRAI DLT registration** (business entity KYC, sender header registration, and pre-approved template IDs) plus per-SMS carrier fees. Using browser alerts + optional email (documented in `docs/decisions/006-notification-channels.md`) keeps WaitLess free and zero-registration.
+
+5. **What does "idempotent" mean? How do we avoid sending two emails for the same event?**  
+   An operation is **idempotent** if running it twice produces the same final effect as running it once. In `NotifierFunction`, `try_claim_notification` runs a DynamoDB conditional `update_item` (`attribute_not_exists(#flag) OR #flag = :false`) to claim `notifiedCalled` / `notifiedNear` before calling SES, so Lambda stream retries never send duplicate emails.
+
+6. **What is EventBridge Scheduler? How is it different from a cron job on a server?**  
+   EventBridge Scheduler is a managed AWS timer (`rate(1 minute)`) that invokes Lambda directly—no EC2 server running `crond` 24/7, no server patching, zero idle cost when between ticks, and automatic retries.
+
+7. **Why does the sweeper loop over open queues instead of scanning all tokens?**  
+   A DynamoDB `Scan` reads every row across the entire historical tokens table, burning RCUs and slowing down as data grows. Instead, `SweeperFunction` queries `QueuesTable`'s `status-index` GSI for `status = "OPEN"` only, then queries today's partition `queueId#YYYY-MM-DD` for each open queue.
+
+8. **What happens if the sweeper runs twice at once?**  
+   WaitLess uses optimistic conditional writes (`expected_status=CALLED`). If two sweeper invocations race—or if staff click **Start serving** at the same instant—the second writer gets `ConditionalCheckFailedException` (`ConflictError`), which the sweeper catches and safely skips.
+
+9. **Why must the browser notification permission be asked only after a user action?**  
+   Modern browsers block or penalize permission prompts fired automatically on page load, and users reject prompts before knowing why a page wants permission. Asking only when the visitor taps **Alert me** builds trust and works reliably in Safari/Chrome/Firefox.
+
+10. **What are the limits of browser notifications without Web Push?**  
+    In-page `Notification` API calls, audio chimes, and vibration run inside JavaScript on the open page, so they work when the tab is open or minimized in the background—but stop if the visitor closes the browser completely (full background waking would require Service Worker Web Push + VAPID keys).
+
+11. **What is TTL in DynamoDB? Is deletion exact?**  
+    Time To Live (`ttl`) is a Unix-epoch attribute telling DynamoDB when an item expires. Deletion runs as an asynchronous background job and can lag up to ~48 hours—it is great for automated storage hygiene and privacy cleanup, not exact-second access expiration.
+
+12. **How does a QR code work?**  
+    A QR code encodes short text—here `https://<app>/q/<queueId>`—into a square 2D error-corrected grid of dark and light modules. Phone cameras decode the grid straight back into that URL so visitors open the join form without installing an app.
+
+13. **What personal data do you store and how do you protect it?**  
+    Only `visitorName` and optional `visitorEmail` on tokens (plus staff Cognito login and anonymous `connectionId`s). Public board/status APIs and WebSocket pushes contain zero names or emails, visitor tickets use unguessable `tok_...` IDs, staff routes enforce Cognito JWT + `ownerId` checks, emails contain zero tracking pixels, and token rows expire after 30 days via TTL (`docs/privacy.md`).
+
+## 30-second interview pitch (Phase 7)
+> "WaitLess notifies visitors through in-browser turn alerts, printable A4 QR join posters, and an event-driven AWS pipeline. `TokensTable` streams trigger an idempotent SES notifier Lambda with atomic DynamoDB conditional flags and an SQS dead-letter queue, while an EventBridge Scheduler Lambda scans only `OPEN` queues via a `status-index` GSI to auto-skip no-shows cleanly after their grace window."
