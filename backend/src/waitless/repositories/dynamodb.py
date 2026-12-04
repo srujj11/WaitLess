@@ -146,11 +146,11 @@ class DynamoRepository(QueueRepository):
         item = resp.get("Item")
         return self._item_to_queue(item) if item is not None else None
 
-    def list_queues_by_owner(self, owner_id: str) -> list[Queue]:
+    def _query_queues(self, index_name: str, key_expr: Any) -> list[Queue]:
         items: list[dict[str, Any]] = []
         kwargs: dict[str, Any] = {
-            "IndexName": "owner-index",
-            "KeyConditionExpression": Key("ownerId").eq(owner_id),
+            "IndexName": index_name,
+            "KeyConditionExpression": key_expr,
         }
         while True:
             resp = self._queues.query(**kwargs)
@@ -161,6 +161,12 @@ class DynamoRepository(QueueRepository):
             kwargs["ExclusiveStartKey"] = last_key
         queues = [self._item_to_queue(item) for item in items]
         return sorted(queues, key=lambda q: (q.created_at, q.queue_id))
+
+    def list_queues_by_owner(self, owner_id: str) -> list[Queue]:
+        return self._query_queues("owner-index", Key("ownerId").eq(owner_id))
+
+    def list_queues_by_status(self, status: QueueStatus) -> list[Queue]:
+        return self._query_queues("status-index", Key("status").eq(status.value))
 
     def next_token_number(self, queue_id: str, queue_date: str) -> int:
         resp = self._counters.update_item(

@@ -5,7 +5,7 @@ from threading import Lock
 from typing import Literal
 
 from waitless.domain.errors import ConflictError
-from waitless.domain.models import Queue, Token, TokenStatus
+from waitless.domain.models import Queue, QueueStatus, Token, TokenStatus
 from waitless.repositories.base import QueueRepository
 
 
@@ -34,6 +34,15 @@ class InMemoryRepository(QueueRepository):
                 replace(q)
                 for q in self._queues.values()
                 if q.owner_id == owner_id
+            ]
+        return sorted(queues, key=lambda q: (q.created_at, q.queue_id))
+
+    def list_queues_by_status(self, status: QueueStatus) -> list[Queue]:
+        with self._lock:
+            queues = [
+                replace(q)
+                for q in self._queues.values()
+                if q.status == status
             ]
         return sorted(queues, key=lambda q: (q.created_at, q.queue_id))
 

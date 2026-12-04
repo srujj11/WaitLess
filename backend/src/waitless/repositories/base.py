@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from typing import Literal
 
-from waitless.domain.models import Queue, Token, TokenStatus
+from waitless.domain.models import Queue, QueueStatus, Token, TokenStatus
 
 
 class QueueRepository(ABC):
@@ -20,6 +20,10 @@ class QueueRepository(ABC):
     @abstractmethod
     def list_queues_by_owner(self, owner_id: str) -> list[Queue]:
         """Return all queues owned by the given staff user."""
+
+    @abstractmethod
+    def list_queues_by_status(self, status: QueueStatus) -> list[Queue]:
+        """Return all queues currently matching the given QueueStatus."""
 
     @abstractmethod
     def next_token_number(self, queue_id: str, queue_date: str) -> int:

@@ -7,6 +7,7 @@ from repository_contract import RepositoryContractTests
 
 from waitless.common.clock import FakeClock
 from waitless.domain.errors import ConflictError
+from waitless.domain.models import QueueStatus
 from waitless.domain.service import QueueService
 from waitless.repositories.dynamodb import DynamoRepository
 
@@ -134,3 +135,6 @@ class TestDynamoRepository(RepositoryContractTests):
         assert repo.try_claim_notification(token.token_id, "near") is False
         assert repo.try_claim_notification(token.token_id, "called") is True
         assert repo.try_claim_notification(token.token_id, "called") is False
+        assert [item.queue_id for item in repo.list_queues_by_status(QueueStatus.OPEN)] == [
+            q.queue_id
+        ]

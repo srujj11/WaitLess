@@ -3,10 +3,12 @@
 import re
 import secrets
 from dataclasses import dataclass, replace
+from datetime import timedelta
 
 from waitless.common.clock import Clock
 from waitless.domain.broadcaster import Broadcaster, NoOpBroadcaster
 from waitless.domain.errors import (
+    ConflictError,
     ForbiddenError,
     InvalidTransitionError,
     NotFoundError,
@@ -542,3 +544,24 @@ class QueueService:
         updated = self._transition(token, TokenStatus.CANCELLED)
         self._notify_queue_updated(token.queue_id, "token_cancelled")
         return updated
+
+    def sweep_expired_called_tokens(self) -> list[Token]:
+        """Auto-skip CALLED tokens on OPEN queues past grace_minutes (idempotent)."""
+        now = self._clock.now()
+        skipped: list[Token] = []
+        for queue in self._repo.list_queues_by_status(QueueStatus.OPEN):
+            today = queue_date_for(now, queue.timezone)
+            grace = timedelta(minutes=queue.grace_minutes)
+            for token in self._repo.list_tokens(queue.queue_id, today):
+                if token.status != TokenStatus.CALLED or token.called_at is None:
+                    continue
+                if (now - token.called_at) <= grace:
+                    continue
+                try:
+                    updated = self._transition(token, TokenStatus.SKIPPED)
+                except ConflictError:
+                    # Staff or a concurrent sweeper run already transitioned this token.
+                    continue
+                self._notify_queue_updated(queue.queue_id, "token_auto_skipped")
+                skipped.append(updated)
+        return skipped
