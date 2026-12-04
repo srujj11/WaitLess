@@ -7,6 +7,7 @@ import { Home } from "./pages/Home";
 import { NotFound } from "./pages/NotFound";
 import { QueueFormPage } from "./pages/QueueFormPage";
 import { QueueJoinPage } from "./pages/QueueJoinPage";
+import { QueuePosterPage } from "./pages/QueuePosterPage";
 import { StaffControlPanelPage } from "./pages/StaffControlPanelPage";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage";
 import { StaffLoginPage } from "./pages/StaffLoginPage";
@@ -50,6 +51,14 @@ function AppShell() {
           element={
             <ProtectedRoute>
               <QueueFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/staff/queues/:queueId/poster"
+          element={
+            <ProtectedRoute>
+              <QueuePosterPage />
             </ProtectedRoute>
           }
         />

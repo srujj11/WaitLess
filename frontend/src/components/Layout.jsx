@@ -11,6 +11,7 @@ export function Layout({ children }) {
       </a>
       {authMode === "dev" && (
         <div
+          className="no-print"
           style={{
             backgroundColor: "var(--color-warn-bg)",
             color: "var(--color-warn-text)",

@@ -532,3 +532,58 @@ body {
   font-size: var(--text-lg);
   color: #94a3b8;
 }
+
+.poster-sheet {
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.poster-qr-frame {
+  padding: var(--space-4);
+  background-color: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.poster-code {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-surface-alt);
+  border-radius: var(--radius-md);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--text-base);
+  word-break: break-all;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  .no-print,
+  .layout-header,
+  .skip-link {
+    display: none !important;
+  }
+
+  .layout-main {
+    padding: 0;
+    max-width: none;
+  }
+
+  .poster-sheet {
+    border: 2px solid #0f172a;
+    box-shadow: none;
+    min-height: 85vh;
+    justify-content: center;
+    page-break-inside: avoid;
+  }
+}
