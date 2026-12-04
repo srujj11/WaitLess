@@ -115,3 +115,27 @@ def test_sam_template_defines_websocket_api_and_connections_table() -> None:
 
     realtime_policies = resources["RealtimeFunction"]["Properties"]["Policies"]
     assert all("Statement" not in p for p in realtime_policies)
+
+
+def test_sam_template_defines_token_stream_and_notifier_with_ses_permissions() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    tokens_props = resources["TokensTable"]["Properties"]
+    assert tokens_props["StreamSpecification"] == {"StreamViewType": "NEW_AND_OLD_IMAGES"}
+    assert "NotifierDeadLetterQueue" in resources
+
+    notifier = resources["NotifierFunction"]["Properties"]
+    assert notifier["Handler"] == "waitless.handlers.notifier.lambda_handler"
+    ses_actions = [
+        action
+        for policy in notifier["Policies"]
+        if isinstance(policy, dict) and "Statement" in policy
+        for action in policy["Statement"]["Action"]
+    ]
+    assert ses_actions == ["ses:SendEmail"]
+
+    stream_event = notifier["Events"]["TokenStream"]["Properties"]
+    assert stream_event["StartingPosition"] == "LATEST"
+    assert stream_event["MaximumRetryAttempts"] == 2
+    assert "DestinationConfig" in stream_event

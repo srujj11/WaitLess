@@ -11,6 +11,14 @@ Parameters:
     Type: String
     Default: http://localhost:5173
     Description: Allowed CloudFront origin for browser CORS requests
+  SenderEmail:
+    Type: String
+    Default: noreply@waitless.example.com
+    Description: Verified SES sender email address for turn notifications
+  FrontendAppUrl:
+    Type: String
+    Default: http://localhost:5173
+    Description: Public base URL of the WaitLess web app for links inside emails
 
 Globals:
   Function:
@@ -88,6 +96,8 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
 
   CountersTable:
     Type: AWS::DynamoDB::Table
@@ -438,6 +448,49 @@ Resources:
       ApiId: !Ref WaitLessWebSocketApi
       StageName: !Ref StageName
       DeploymentId: !Ref WsDeployment
+
+  # ---------------------------------------------------------------------------
+  # Event-Driven Email Notifications (DynamoDB Streams -> Lambda -> SES)
+  # ---------------------------------------------------------------------------
+  NotifierDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "waitless-notifier-dlq-${StageName}"
+      MessageRetentionPeriod: 1209600
+
+  NotifierFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/src
+      Handler: waitless.handlers.notifier.lambda_handler
+      Environment:
+        Variables:
+          WAITLESS_SENDER_EMAIL: !Ref SenderEmail
+          FRONTEND_APP_URL: !Ref FrontendAppUrl
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TokensTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref QueuesTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt NotifierDeadLetterQueue.QueueName
+        - Statement:
+            Effect: Allow
+            Action:
+              - ses:SendEmail
+            Resource: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SenderEmail}"
+      Events:
+        TokenStream:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt TokensTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 10
+            MaximumRetryAttempts: 2
+            BisectBatchOnFunctionError: true
+            DestinationConfig:
+              OnFailure:
+                Destination: !GetAtt NotifierDeadLetterQueue.Arn
 
   # ---------------------------------------------------------------------------
   # Static Frontend Hosting (Private S3 + CloudFront with OAC)
