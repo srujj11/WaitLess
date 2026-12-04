@@ -48,3 +48,19 @@ A QR code is just a web address (`https://.../q/demo-clinic`) drawn as a black-a
 - `frontend/src/pages/QueuePosterPage.jsx` & `QueuePosterPage.test.jsx`
 - `frontend/src/styles/global.css` (`@media print` rules for A4 layout and `.no-print`)
 - `frontend/src/App.jsx`, `StaffDashboardPage.jsx`, `StaffControlPanelPage.jsx`
+
+
+## Part 7.4 — Auto no-show sweeper
+### What we built (in simple words)
+An EventBridge Scheduler rule (`rate(1 minute)`) triggers `handlers/sweeper.py` every minute to check open queues and automatically mark `CALLED` tokens as `SKIPPED` when a visitor has not arrived past `grace_minutes` — immediately updating every screen via WebSocket broadcast.
+
+### How it works, step by step
+1. `QueuesTable` exposes GSI `status-index` (`status` -> `queueId`), so the sweeper queries only `OPEN` queues (`PAUSED`/`CLOSED` queues are untouched, and we never run an expensive full-table Scan).
+2. Using `QueueService.sweep_expired_called_tokens()`, any `CALLED` token where `now - called_at > grace_minutes` transitions via `_transition(..., expected_status=CALLED)` and broadcasts `"token_auto_skipped"`.
+3. Because `_transition` enforces `expected_status=CALLED` via a DynamoDB conditional write (`ConflictError` caught safely), two sweeper runs colliding—or staff clicking **Start serving** at the exact same millisecond—will never conflict or double-modify a token.
+4. **AWS Free Tier note:** EventBridge Scheduler includes 14,000,000 free invocations/month (1/min is ~43,800/month — ~0.3% of free tier) and AWS Lambda gives 1,000,000 free requests/month forever.
+
+### Where to find it in the code
+- `infra/template.yaml` — `QueuesTable` (`status-index`) and `SweeperFunction` (`ScheduleV2: rate(1 minute)`).
+- `backend/src/waitless/domain/service.py` — `sweep_expired_called_tokens()`.
+- `backend/src/waitless/handlers/sweeper.py` & `backend/tests/test_sweeper.py`
