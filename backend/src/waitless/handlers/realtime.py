@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from waitless.common.clock import Clock
+from waitless.common.logging import trace_lambda
 from waitless.common.wiring import get_connection_repository, get_repository
 from waitless.repositories.base import QueueRepository
 from waitless.repositories.connections import CONNECTION_TTL_SECONDS, ConnectionRepository
@@ -87,5 +88,9 @@ def handle_websocket_event(
 
 def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """AWS Lambda entrypoint for API Gateway WebSocket events."""
-    del context
-    return handle_websocket_event(event)
+    ctx = event.get("requestContext") or {}
+    route_key = str(ctx.get("routeKey") or "$default")
+    with trace_lambda(route=f"ws:{route_key}", context=context) as state:
+        resp = handle_websocket_event(event)
+        state["status"] = int(resp.get("statusCode", 200))
+        return resp

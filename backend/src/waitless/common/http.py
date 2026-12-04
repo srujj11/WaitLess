@@ -13,7 +13,7 @@ from typing import Any
 
 from waitless.common.auth import get_header
 from waitless.common.errors import map_error_to_http
-from waitless.common.logging import log_request
+from waitless.common.logging import log_event, log_request
 from waitless.domain.errors import ValidationError
 
 MAX_BODY_BYTES = 32 * 1024
@@ -116,6 +116,16 @@ def parse_event(event: dict[str, Any]) -> HttpRequest:
     )
 
 
+def _extract_queue_id(req: HttpRequest) -> str | None:
+    if qid := req.path_params.get("queueId"):
+        return qid
+    if req.path.startswith("/queues/"):
+        parts = req.path.split("/")
+        if len(parts) >= 3 and parts[2]:
+            return parts[2]
+    return None
+
+
 def handle_http(
     event: dict[str, Any],
     router: Callable[[HttpRequest], dict[str, Any]],
@@ -125,6 +135,7 @@ def handle_http(
     req_id = str(event.get("requestContext", {}).get("requestId") or "local")
     method = "UNKNOWN"
     path = "/"
+    queue_id: str | None = None
     status = 500
     err_code: str | None = None
 
@@ -133,6 +144,13 @@ def handle_http(
         req_id = req.request_id
         method = req.method
         path = req.path
+        queue_id = _extract_queue_id(req)
+        log_event(
+            "request_start",
+            request_id=req_id,
+            route=f"{method} {path}",
+            queue_id=queue_id,
+        )
         if req.method == "OPTIONS":
             status = 204
             return {"statusCode": 204, "headers": _cors_headers(), "body": ""}
@@ -150,5 +168,6 @@ def handle_http(
             path=path,
             status=status,
             duration_ms=duration_ms,
+            queue_id=queue_id,
             error_code=err_code,
         )

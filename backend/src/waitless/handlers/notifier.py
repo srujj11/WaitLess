@@ -8,6 +8,7 @@ import os
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from waitless.common.logging import trace_lambda
 from waitless.common.wiring import get_repository
 from waitless.domain.models import Token, TokenStatus
 from waitless.domain.service import ordered_waiting_tokens
@@ -293,19 +294,20 @@ def process_stream_event(
     return sent
 
 
-def lambda_handler(event: dict[str, Any], _context: Any) -> dict[str, int]:
+def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, int]:
     """AWS Lambda entrypoint for DynamoDB Streams email notifications."""
-    sender_email = os.environ.get("WAITLESS_SENDER_EMAIL", "").strip()
-    if not sender_email:
-        logger.warning("WAITLESS_SENDER_EMAIL is not configured; skipping notifications")
-        return {"sent": 0}
-    frontend_url = os.environ.get("FRONTEND_APP_URL", "").strip()
-    repo = get_repository()
-    sender = SesEmailSender(sender_email=sender_email)
-    sent = process_stream_event(
-        event,
-        repo=repo,
-        sender=sender,
-        frontend_url=frontend_url,
-    )
-    return {"sent": sent}
+    with trace_lambda(route="stream:tokens", context=context):
+        sender_email = os.environ.get("WAITLESS_SENDER_EMAIL", "").strip()
+        if not sender_email:
+            logger.warning("WAITLESS_SENDER_EMAIL is not configured; skipping notifications")
+            return {"sent": 0}
+        frontend_url = os.environ.get("FRONTEND_APP_URL", "").strip()
+        repo = get_repository()
+        sender = SesEmailSender(sender_email=sender_email)
+        sent = process_stream_event(
+            event,
+            repo=repo,
+            sender=sender,
+            frontend_url=frontend_url,
+        )
+        return {"sent": sent}
