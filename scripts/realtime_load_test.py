@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
                 timeout=args.timeout,
             )
         )
-    except Exception as exc:
+    except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
         print(f"Benchmark failed: {exc}", file=sys.stderr)
         return 1
 
