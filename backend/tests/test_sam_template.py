@@ -101,3 +101,17 @@ def test_sam_template_defines_websocket_api_and_connections_table() -> None:
     }
     assert route_keys == {"$connect", "$disconnect", "subscribe", "ping", "$default"}
     assert "WebSocketUrl" in tpl["Outputs"]
+
+    for fn_name in ("PublicApiFunction", "StaffApiFunction"):
+        fn_props = resources[fn_name]["Properties"]
+        assert "WAITLESS_WS_ENDPOINT" in fn_props["Environment"]["Variables"]
+        actions = [
+            action
+            for policy in fn_props["Policies"]
+            if isinstance(policy, dict) and "Statement" in policy
+            for action in policy["Statement"]["Action"]
+        ]
+        assert "execute-api:ManageConnections" in actions
+
+    realtime_policies = resources["RealtimeFunction"]["Properties"]["Policies"]
+    assert all("Statement" not in p for p in realtime_policies)

@@ -5,6 +5,7 @@ import secrets
 from dataclasses import dataclass, replace
 
 from waitless.common.clock import Clock
+from waitless.domain.broadcaster import Broadcaster, NoOpBroadcaster
 from waitless.domain.errors import (
     ForbiddenError,
     InvalidTransitionError,
@@ -147,9 +148,22 @@ class TodaySummaryView:
 class QueueService:
     """Coordinates queue rules, token lifecycle transitions, and views."""
 
-    def __init__(self, repo: QueueRepository, clock: Clock) -> None:
+    def __init__(
+        self,
+        repo: QueueRepository,
+        clock: Clock,
+        broadcaster: Broadcaster | None = None,
+    ) -> None:
         self._repo = repo
         self._clock = clock
+        self._broadcaster: Broadcaster = broadcaster or NoOpBroadcaster()
+
+    def _notify_queue_updated(self, queue_id: str, reason: str) -> None:
+        try:
+            self._broadcaster.broadcast_queue_update(queue_id, reason)
+        except Exception:
+            # Broadcast failures must never fail core queue mutations.
+            return
 
     def _require_queue(self, queue_id: str) -> Queue:
         queue = self._repo.get_queue(queue_id)
@@ -259,6 +273,7 @@ class QueueService:
             raise ValidationError(f"Invalid queue status: {status}")
         updated = replace(queue, status=status)
         self._repo.save_queue(updated)
+        self._notify_queue_updated(queue_id, "queue_status_changed")
         return updated
 
     def update_queue(
@@ -313,6 +328,7 @@ class QueueService:
             status=status if status is not None else queue.status,
         )
         self._repo.save_queue(updated)
+        self._notify_queue_updated(queue_id, "queue_updated")
         return updated
 
     def join_queue(
@@ -362,6 +378,7 @@ class QueueService:
         eta_minutes = estimate_wait_minutes(
             position, avg_minutes, has_active_token=has_active
         )
+        self._notify_queue_updated(queue_id, "token_joined")
         return JoinResult(
             token=token,
             position=position,
@@ -473,28 +490,36 @@ class QueueService:
         if not waiting:
             return None
         next_token = waiting[0]
-        return self._transition(next_token, TokenStatus.CALLED, called_at_now=True)
+        updated = self._transition(next_token, TokenStatus.CALLED, called_at_now=True)
+        self._notify_queue_updated(queue_id, "token_called")
+        return updated
 
     def start_serving(self, token_id: str, owner_id: str) -> Token:
         """Move a CALLED token to SERVING."""
         token = self._require_token(token_id)
         queue = self._require_queue(token.queue_id)
         self._require_owner(queue, owner_id)
-        return self._transition(token, TokenStatus.SERVING, started_at_now=True)
+        updated = self._transition(token, TokenStatus.SERVING, started_at_now=True)
+        self._notify_queue_updated(token.queue_id, "token_serving")
+        return updated
 
     def complete(self, token_id: str, owner_id: str) -> Token:
         """Move a SERVING token to COMPLETED."""
         token = self._require_token(token_id)
         queue = self._require_queue(token.queue_id)
         self._require_owner(queue, owner_id)
-        return self._transition(token, TokenStatus.COMPLETED, completed_at_now=True)
+        updated = self._transition(token, TokenStatus.COMPLETED, completed_at_now=True)
+        self._notify_queue_updated(token.queue_id, "token_completed")
+        return updated
 
     def skip(self, token_id: str, owner_id: str) -> Token:
         """Mark a CALLED token as SKIPPED (no-show)."""
         token = self._require_token(token_id)
         queue = self._require_queue(token.queue_id)
         self._require_owner(queue, owner_id)
-        return self._transition(token, TokenStatus.SKIPPED)
+        updated = self._transition(token, TokenStatus.SKIPPED)
+        self._notify_queue_updated(token.queue_id, "token_skipped")
+        return updated
 
     def recall(self, token_id: str, owner_id: str) -> Token:
         """Call a SKIPPED token again when no other token is active."""
@@ -507,9 +532,13 @@ class QueueService:
             )
         today = queue_date_for(self._clock.now(), queue.timezone)
         self._ensure_no_active_token(token.queue_id, today)
-        return self._transition(token, TokenStatus.CALLED, called_at_now=True)
+        updated = self._transition(token, TokenStatus.CALLED, called_at_now=True)
+        self._notify_queue_updated(token.queue_id, "token_recalled")
+        return updated
 
     def cancel(self, token_id: str) -> Token:
         """Allow a visitor (or staff) to cancel a WAITING or CALLED token."""
         token = self._require_token(token_id)
-        return self._transition(token, TokenStatus.CANCELLED)
+        updated = self._transition(token, TokenStatus.CANCELLED)
+        self._notify_queue_updated(token.queue_id, "token_cancelled")
+        return updated

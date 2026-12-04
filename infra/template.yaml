@@ -204,6 +204,7 @@ Resources:
       Environment:
         Variables:
           CORS_ORIGIN: !Ref CorsAllowOrigin
+          WAITLESS_WS_ENDPOINT: !Sub "https://${WaitLessWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
       Policies:
         - DynamoDBReadPolicy:
             TableName: !Ref QueuesTable
@@ -211,6 +212,13 @@ Resources:
             TableName: !Ref TokensTable
         - DynamoDBCrudPolicy:
             TableName: !Ref CountersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConnectionsTable
+        - Statement:
+            Effect: Allow
+            Action:
+              - execute-api:ManageConnections
+            Resource: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WaitLessWebSocketApi}/${StageName}/POST/@connections/*"
       Events:
         GetQueue:
           Type: HttpApi
@@ -245,6 +253,7 @@ Resources:
       Environment:
         Variables:
           CORS_ORIGIN: !Ref CorsAllowOrigin
+          WAITLESS_WS_ENDPOINT: !Sub "https://${WaitLessWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref QueuesTable
@@ -252,6 +261,13 @@ Resources:
             TableName: !Ref TokensTable
         - DynamoDBCrudPolicy:
             TableName: !Ref CountersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConnectionsTable
+        - Statement:
+            Effect: Allow
+            Action:
+              - execute-api:ManageConnections
+            Resource: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WaitLessWebSocketApi}/${StageName}/POST/@connections/*"
       Events:
         CreateQueue:
           Type: HttpApi
