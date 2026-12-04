@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 6, Part 6.2
+**Current:** Phase 6, Part 6.3
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -61,7 +61,7 @@
 
 ## Phase 6 — Real-Time Updates (WebSocket)
 - [x] 6.1 Design and connection storage (commit 65e40d6)
-- [ ] 6.2 WebSocket API in SAM and its Lambdas
+- [x] 6.2 WebSocket API in SAM and its Lambdas (commits 67d8589, 3f0fd37)
 - [ ] 6.3 Broadcaster
 - [ ] 6.4 Frontend realtime client
 - [ ] 6.5 Measure it (latency benchmark)

@@ -26,3 +26,22 @@ Because AWS Lambda sleeps between requests, it cannot remember open WebSocket br
 - `docs/architecture/realtime.md` & `docs/decisions/005-websocket-vs-polling-vs-sse.md` — architecture diagram and ADR.
 - `backend/src/waitless/repositories/connections.py` — `InMemoryConnectionRepository` & `DynamoConnectionRepository`.
 - `backend/tests/test_connections_repository.py` — tests for both implementations via `moto`.
+
+
+## Part 6.2 — WebSocket API in SAM and its Lambdas
+### What we built (in simple words)
+We added the WebSocket doorway (`WaitLessWebSocketApi`) in our AWS SAM blueprint and wrote the small Lambda handler (`handlers/realtime.py`) that answers when browsers connect, subscribe to a queue, send keep-alive pings, or hang up.
+
+### How it works, step by step
+1. `infra/template.yaml` defines `ConnectionsTable` (with DynamoDB TTL on `ttl` and GSI `queue-index`), `WaitLessWebSocketApi`, `RealtimeFunction`, and five routes: `$connect`, `$disconnect`, `subscribe`, `ping`, and `$default`.
+2. When a browser connects with `?queueId=...` (and optional `tokenId=...`) or later sends `{"action":"subscribe","queueId":"..."}`, `handle_websocket_event` saves the `connectionId` in `ConnectionRepository`.
+3. `ping` returns `{"type":"pong"}` immediately without waking DynamoDB, and `$disconnect` removes the `connectionId`.
+
+### Words you should know
+- **`$connect` / `$disconnect` / `$default`** — built-in API Gateway WebSocket route names for opening, closing, and unrecognised messages.
+- **Route Selection Expression (`$request.body.action`)** — tells API Gateway which JSON field picks the route when a browser sends a WebSocket message.
+
+### Where to find it in the code
+- `infra/template.yaml` — `ConnectionsTable`, `WaitLessWebSocketApi`, `RealtimeFunction`, routes, and `WebSocketUrl` output.
+- `backend/src/waitless/handlers/realtime.py` & `backend/tests/test_realtime_handlers.py` — WebSocket route handler and tests.
+- `backend/src/waitless/common/wiring.py` — `get_connection_repository()`.
