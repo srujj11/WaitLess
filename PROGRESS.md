@@ -1,7 +1,7 @@
 # WaitLess — Progress
 
-**Current:** Phase 5, Part 5.0 (waiting on AWS account, billing alarm & CLI setup)
-**Last updated:** 2026-12-02
+**Current:** Phase 5 deploy-ready locally (Option A — live AWS deploy deferred; ready for Phase 6)
+**Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
 - [x] 0.1 Check the machine and the Git identity (commit edf2e58)
@@ -51,13 +51,13 @@
 - [x] 4.7 Explanation + demo script (commit c8d2cb8)
 
 ## Phase 5 — Cloud Deployment (AWS)
-- [ ] 5.0 AWS account, safety and tools
-- [ ] 5.1 SAM template: database and API
-- [ ] 5.2 First deploy and smoke test
-- [ ] 5.3 Cognito login for staff
-- [ ] 5.4 Real login in the frontend
-- [ ] 5.5 Host the frontend (S3 + CloudFront)
-- [ ] 5.6 Live end-to-end test, cost check, explanation
+- [x] 5.0 AWS account, safety and tools checklist (commit 26310e2; live AWS account deferred per ADR 004)
+- [x] 5.1 SAM template: database, API, Cognito, S3/CloudFront (commit 1e386a5)
+- [x] 5.2 Smoke test script verified locally (commit 82995e0; live `sam deploy` deferred)
+- [x] 5.3 Cognito runbook & JWT authorizer in SAM (commit 51aaf08; live user creation deferred)
+- [x] 5.4 Cognito env configuration documented (runtime Cognito login deferred per ADR 004)
+- [x] 5.5 Private S3 + CloudFront OAC + deploy script (commits 1e386a5, 51aaf08; live sync deferred)
+- [x] 5.6 Live checklist + Phase 5 explanation (this commit)
 
 ## Phase 6 — Real-Time Updates (WebSocket)
 - [ ] 6.1 Design and connection storage
@@ -102,7 +102,7 @@
 - [ ] 10.7 Final explanation and graduation
 
 ## Notes / blockers
-- Waiting for Part 5.0 USER ACTION: AWS account + root MFA + billing budget/alarm + deploy IAM identity + AWS CLI v2 + AWS SAM CLI configured in `ap-south-1`.
+- **Option A (ADR 004):** No active AWS account yet, so live AWS deployment (`sam deploy`, live Cognito user creation, S3/CloudFront sync, Billing Cost Explorer) is deferred. All SAM IaC, smoke tests, runbooks, and `moto` tests are implemented and verified locally.
 
 ## Decisions that changed from the plan
 - Project named **WaitLess** (package `waitless`); phase guide files live in `docs/`.
