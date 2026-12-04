@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -171,3 +172,31 @@ def test_sam_template_sets_14_day_log_retention_and_distribution_output() -> Non
         assert lg["Properties"]["RetentionInDays"] == 14
 
     assert "FrontendDistributionId" in tpl["Outputs"]
+
+
+def test_sam_template_defines_cloudwatch_dashboard_and_sns_alarms() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    assert resources["AlertsTopic"]["Type"] == "AWS::SNS::Topic"
+    assert resources["AlertsEmailSubscription"]["Condition"] == "HasAlarmEmail"
+
+    dash_body = resources["WaitLessDashboard"]["Properties"]["DashboardBody"]["Sub"]
+    parsed_dash = json.loads(dash_body)
+    assert len(parsed_dash["widgets"]) == 4
+
+    alarms = {
+        name: res["Properties"]
+        for name, res in resources.items()
+        if res.get("Type") == "AWS::CloudWatch::Alarm"
+    }
+    assert set(alarms) == {
+        "PublicApiErrorsAlarm",
+        "HttpApi5xxAlarm",
+        "DynamoDBThrottleAlarm",
+        "SweeperMissedScheduleAlarm",
+        "NotifierDlqAlarm",
+    }
+    for alarm in alarms.values():
+        assert alarm["AlarmActions"] == [{"Ref": "AlertsTopic"}]
+    assert alarms["SweeperMissedScheduleAlarm"]["TreatMissingData"] == "breaching"

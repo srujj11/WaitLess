@@ -31,3 +31,15 @@ Every Lambda (`PublicApi`, `StaffApi`, `Realtime`, `Notifier`, `Sweeper`) now wr
 - `docs/decisions/007-structured-logging-custom-vs-powertools.md`
 - `docs/runbook.md` — CloudWatch Logs Insights queries
 - `infra/template.yaml` — `AWS::Logs::LogGroup` with `RetentionInDays: 14`
+
+
+## Part 9.4 — CloudWatch dashboard and alarms
+### What we built (in simple words)
+`infra/template.yaml` creates a 4-widget CloudWatch dashboard (`WaitLessDashboard`: Lambda invocations/errors, p95 durations, HTTP API 4XX/5XX/latency, WebSocket & DynamoDB throttles) plus 5 alarms routed to an SNS email topic (`AlertsTopic`), documented in [docs/runbook.md](../runbook.md).
+
+### Why `SweeperMissedScheduleAlarm` uses `TreatMissingData: breaching`
+If EventBridge Scheduler stops running completely, Lambda produces zero metrics (`INSUFFICIENT_DATA`). Setting `TreatMissingData: breaching` ensures silence itself wakes the operator within 10 minutes instead of hiding a broken cron.
+
+### Where to find it in the code
+- `infra/template.yaml` & `backend/tests/test_sam_template.py`
+- `docs/runbook.md` (Section 2: alarm response steps)

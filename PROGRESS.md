@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 9, Part 9.4
+**Current:** Phase 9, Part 9.5
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -87,7 +87,7 @@
 - [x] 9.1 Stronger CI (commits a1308fc, d80afa9)
 - [x] 9.2 Continuous deployment with OIDC (docs + deploy.yml; live OIDC awaits AWS per ADR 004)
 - [x] 9.3 Structured logging and tracing basics (commit eb32589)
-- [ ] 9.4 Dashboard and alarms
+- [x] 9.4 Dashboard and alarms (SAM + runbook ready; live SNS email awaits AWS per ADR 004)
 - [ ] 9.5 Security hardening pass
 - [ ] 9.6 Reliability touches
 - [ ] 9.7 Explanation
