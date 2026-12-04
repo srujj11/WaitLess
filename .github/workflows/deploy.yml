@@ -1,0 +1,109 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  STACK_NAME: waitless-prod
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to AWS (OIDC)
+    needs: [ci]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify OIDC role variable is configured
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::error::Missing repository variable AWS_DEPLOY_ROLE_ARN. Follow docs/deploy-oidc.md to configure OIDC."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up AWS SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Build and deploy SAM stack
+        run: |
+          sam build --template-file infra/template.yaml
+          sam deploy \
+            --stack-name "${{ env.STACK_NAME }}" \
+            --region "${{ env.AWS_REGION }}" \
+            --capabilities CAPABILITY_IAM \
+            --resolve-s3 \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides StageName=prod
+
+      - name: Export stack outputs
+        id: stack
+        run: |
+          get_out() {
+            aws cloudformation describe-stacks \
+              --stack-name "${{ env.STACK_NAME }}" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" \
+              --output text
+          }
+          echo "api_url=$(get_out ApiUrl)" >> "$GITHUB_OUTPUT"
+          echo "ws_url=$(get_out WebSocketUrl)" >> "$GITHUB_OUTPUT"
+          echo "bucket=$(get_out FrontendBucketName)" >> "$GITHUB_OUTPUT"
+          echo "dist_id=$(get_out FrontendDistributionId)" >> "$GITHUB_OUTPUT"
+          echo "user_pool_id=$(get_out UserPoolId)" >> "$GITHUB_OUTPUT"
+          echo "client_id=$(get_out UserPoolClientId)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies and sync to S3 + CloudFront
+        env:
+          VITE_API_URL: ${{ steps.stack.outputs.api_url }}
+          VITE_WS_URL: ${{ steps.stack.outputs.ws_url }}
+          VITE_AUTH_MODE: cognito
+          VITE_COGNITO_USER_POOL_ID: ${{ steps.stack.outputs.user_pool_id }}
+          VITE_COGNITO_CLIENT_ID: ${{ steps.stack.outputs.client_id }}
+        run: |
+          npm --prefix frontend ci
+          node scripts/deploy-frontend.mjs "${{ steps.stack.outputs.bucket }}" "${{ steps.stack.outputs.dist_id }}"
+
+      - name: Run post-deploy smoke test
+        id: smoke
+        run: |
+          QUEUE_ID="${{ vars.SMOKE_TEST_QUEUE_ID || 'demo-clinic' }}"
+          python scripts/smoke_test.py "${{ steps.stack.outputs.api_url }}" "${QUEUE_ID}"
+          {
+            echo "## Post-Deploy Smoke Test Summary"
+            echo "- Stack: \`${{ env.STACK_NAME }}\` (\`${{ env.AWS_REGION }}\`)"
+            echo "- Queue tested: \`${QUEUE_ID}\`"
+            echo "- Result: **PASS**"
+          } >> "$GITHUB_STEP_SUMMARY"
