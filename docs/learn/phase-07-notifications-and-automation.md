@@ -19,3 +19,19 @@ Visitors can tap **Alert me** on their ticket screen to opt in to a sound chime,
 - `frontend/src/hooks/useTurnAlerts.js` & `useTurnAlerts.test.js`
 - `frontend/src/pages/TokenPage.jsx`
 - `docs/decisions/006-notification-channels.md` (why browser + email instead of SMS/DLT)
+
+
+## Part 7.2 — Email notifications with SES (event-driven)
+### What we built (in simple words)
+Instead of slowing down **Join queue** or **Call next** to send emails inline, `TokensTable` emits DynamoDB Stream events whenever a token changes. A dedicated `NotifierFunction` Lambda catches those stream events and sends clean text + HTML emails via Amazon SES (`CALLED` and "Almost your turn").
+
+### How it works, step by step
+1. `infra/template.yaml` enables `StreamSpecification: NEW_AND_OLD_IMAGES` on `TokensTable`, wires `NotifierFunction` with `ses:SendEmail` permission scoped to `SenderEmail`, and sets `MaximumRetryAttempts: 2` + `NotifierDeadLetterQueue`.
+2. `Token` tracks `notifiedNear` and `notifiedCalled`, updated atomically via `try_claim_notification` (`ConditionExpression="attribute_not_exists(#flag) OR #flag = :false"`) so Lambda retries never send duplicate emails.
+3. Plain-text and minimal HTML templates exclude tracking pixels and link straight to `/t/{tokenId}`. Any SES failure is caught and logged so one unverified/bounced address never stalls other visitors in the batch.
+4. **Option A / Sandbox note (ADR 004):** In AWS `ap-south-1`, SES starts in sandbox mode (sending only to verified emails until production access is granted); live SES sender verification awaits AWS account sign-in.
+
+### Where to find it in the code
+- `infra/template.yaml` — `TokensTable` stream, `NotifierFunction`, and `NotifierDeadLetterQueue`.
+- `backend/src/waitless/handlers/notifier.py` & `backend/tests/test_notifier.py` — stream parser, templates, and idempotency tests.
+- `backend/src/waitless/repositories/dynamodb.py` — atomic `try_claim_notification`.
