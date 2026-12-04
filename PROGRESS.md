@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 8 complete (ready for Phase 9)
+**Current:** Phase 9, Part 9.2
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -84,7 +84,7 @@
 - [x] 8.6 Explanation (this commit)
 
 ## Phase 9 — CI/CD, Monitoring & Security
-- [ ] 9.1 Stronger CI
+- [x] 9.1 Stronger CI (commits in Phase 9)
 - [ ] 9.2 Continuous deployment with OIDC
 - [ ] 9.3 Structured logging and tracing basics
 - [ ] 9.4 Dashboard and alarms
