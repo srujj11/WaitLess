@@ -329,6 +329,14 @@ Resources:
             Method: GET
             Auth:
               Authorizer: CognitoJwt
+        GetQueueAnalytics:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}/analytics
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
         CallNext:
           Type: HttpApi
           Properties:

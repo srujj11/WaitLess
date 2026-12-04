@@ -167,3 +167,10 @@ Call a `SKIPPED` token again (`200`).
 ```bash
 curl -X POST http://localhost:8000/tokens/<tokenId>/recall -H "X-Dev-User: dev-staff-1"
 ```
+
+
+### `GET /queues/{queueId}/analytics?days=7`
+Aggregate daily stats (`served`, `skipped`, `cancelled`, `noShowRate`, wait/service `avgMinutes`/`medianMinutes`/`p90Minutes`), timezone-aware hourly volume (`hourly`, `peakHours`), and PII-free token timings for `1..14` days (`200`).
+```bash
+curl "http://localhost:8000/queues/demo-clinic/analytics?days=7" -H "X-Dev-User: dev-staff-1"
+```

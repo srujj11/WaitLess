@@ -58,7 +58,8 @@ def test_sam_template_routes_and_cognito_auth_enforcement() -> None:
         assert "Auth" not in event["Properties"]
 
     staff_events = resources["StaffApiFunction"]["Properties"]["Events"]
-    assert len(staff_events) == 10
+    assert len(staff_events) == 11
+    assert "GetQueueAnalytics" in staff_events
     for event in staff_events.values():
         assert event["Properties"]["Auth"]["Authorizer"] == "CognitoJwt"
 
