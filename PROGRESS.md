@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 9 complete (ready for Phase 10)
+**Current:** Phase 10 complete (100% — v1.0.0 released)
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -93,13 +93,13 @@
 - [x] 9.7 Explanation (this commit)
 
 ## Phase 10 — Polish & Portfolio
-- [ ] 10.1 README that sells the project
-- [ ] 10.2 Architecture and decisions index
-- [ ] 10.3 Demo kit
-- [ ] 10.4 Resume pack
-- [ ] 10.5 The master interview guide
-- [ ] 10.6 Release and teardown
-- [ ] 10.7 Final explanation and graduation
+- [x] 10.1 README that sells the project (commit 07d6d36)
+- [x] 10.2 Architecture and decisions index (commit 068b333)
+- [x] 10.3 Demo kit (commit 33ceb50)
+- [x] 10.4 Resume pack (commit c8faff5)
+- [x] 10.5 The master interview guide (commit 02a429a)
+- [x] 10.6 Release and teardown (commits in release v1.0.0)
+- [x] 10.7 Final explanation and graduation (this commit)
 
 ## Notes / blockers
 - **Option A (ADR 004):** No active AWS account yet, so live AWS deployment (`sam deploy`, live Cognito user creation, S3/CloudFront sync, Billing Cost Explorer) is deferred. All SAM IaC, smoke tests, runbooks, and `moto` tests are implemented and verified locally.
