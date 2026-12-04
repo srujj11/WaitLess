@@ -11,3 +11,12 @@ We upgraded `.github/workflows/ci.yml` to enforce a minimum **85% backend covera
 
 ### Why security audit warnings need judgement (not blind `--force`)
 Running `npm audit --omit=dev --audit-level=high` flagged advisories inside `react-router` (`6.0.0 - 7.18.2`) whose only automatic fix (`npm audit fix --force`) upgrades `react-router-dom` from v6 to breaking v7. Because WaitLess does not use SSR hydration (`deserializeErrors`) or untrusted redirect props, blind `--force` would break routing without reducing real risk—so CI runs `npm audit` with `continue-on-error: true` to keep advisories visible while humans evaluate upgrades cleanly.
+
+
+## Part 9.2 — Continuous deployment with OIDC
+### What we built (in simple words)
+`.github/workflows/deploy.yml` runs automatically on pushes to `main` (only after `ci.yml` passes), assumes a deploy-only AWS IAM role via short-lived GitHub **OIDC** tokens (`production` environment), deploys backend + infrastructure with SAM, builds and syncs the React frontend to S3 + CloudFront, and runs `scripts/smoke_test.py` against the live API.
+
+### Where to find it in the code
+- `docs/deploy-oidc.md` — exact OIDC provider setup and branch-pinned IAM trust policy.
+- `.github/workflows/deploy.yml` — full CI -> OIDC -> SAM -> S3/CloudFront -> smoke test workflow.
