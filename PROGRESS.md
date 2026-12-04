@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 6 complete (ready for Phase 7)
+**Current:** Phase 7, Part 7.2
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -68,7 +68,7 @@
 - [x] 6.6 Explanation (this commit)
 
 ## Phase 7 — Notifications, QR Poster & Automation
-- [ ] 7.1 Browser alerts (sound, vibration, notification)
+- [x] 7.1 Browser alerts (sound, vibration, notification) (commit 156ef36)
 - [ ] 7.2 Email notifications with SES
 - [ ] 7.3 QR code poster
 - [ ] 7.4 Auto no-show sweeper
