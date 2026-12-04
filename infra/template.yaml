@@ -26,6 +26,7 @@ Globals:
         WAITLESS_QUEUES_TABLE: !Ref QueuesTable
         WAITLESS_TOKENS_TABLE: !Ref TokensTable
         WAITLESS_COUNTERS_TABLE: !Ref CountersTable
+        WAITLESS_CONNECTIONS_TABLE: !Ref ConnectionsTable
 
 Resources:
   # ---------------------------------------------------------------------------
@@ -101,6 +102,30 @@ Resources:
       KeySchema:
         - AttributeName: counterKey
           KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "waitless-connections-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: connectionId
+          AttributeType: S
+        - AttributeName: queueId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: connectionId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: queue-index
+          KeySchema:
+            - AttributeName: queueId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
@@ -310,6 +335,95 @@ Resources:
               Authorizer: CognitoJwt
 
   # ---------------------------------------------------------------------------
+  # WebSocket API (Real-time push notifications)
+  # ---------------------------------------------------------------------------
+  WaitLessWebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "waitless-ws-${StageName}"
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+
+  RealtimeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/src
+      Handler: waitless.handlers.realtime.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConnectionsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref QueuesTable
+
+  RealtimeInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RealtimeFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WaitLessWebSocketApi}/*"
+
+  RealtimeIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${RealtimeFunction.Arn}/invocations"
+
+  WsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      RouteKey: $connect
+      Target: !Sub "integrations/${RealtimeIntegration}"
+
+  WsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      RouteKey: $disconnect
+      Target: !Sub "integrations/${RealtimeIntegration}"
+
+  WsSubscribeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      RouteKey: subscribe
+      Target: !Sub "integrations/${RealtimeIntegration}"
+
+  WsPingRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      RouteKey: ping
+      Target: !Sub "integrations/${RealtimeIntegration}"
+
+  WsDefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      RouteKey: $default
+      Target: !Sub "integrations/${RealtimeIntegration}"
+
+  WsDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn:
+      - WsConnectRoute
+      - WsDisconnectRoute
+      - WsSubscribeRoute
+      - WsPingRoute
+      - WsDefaultRoute
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+
+  WsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WaitLessWebSocketApi
+      StageName: !Ref StageName
+      DeploymentId: !Ref WsDeployment
+
+  # ---------------------------------------------------------------------------
   # Static Frontend Hosting (Private S3 + CloudFront with OAC)
   # ---------------------------------------------------------------------------
   FrontendBucket:
@@ -379,6 +493,9 @@ Outputs:
   ApiUrl:
     Description: Base HTTP API URL
     Value: !Sub "https://${WaitLessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+  WebSocketUrl:
+    Description: WebSocket API URL for live queue updates
+    Value: !Sub "wss://${WaitLessWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
   CloudFrontUrl:
     Description: Public CloudFront URL for the WaitLess frontend
     Value: !Sub "https://${FrontendDistribution.DomainName}"

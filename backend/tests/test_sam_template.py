@@ -80,3 +80,24 @@ def test_sam_template_private_s3_and_cloudfront_spa_fallback() -> None:
     error_codes = {item["ErrorCode"]: item for item in dist_cfg["CustomErrorResponses"]}
     assert error_codes[403]["ResponsePagePath"] == "/index.html"
     assert error_codes[404]["ResponsePagePath"] == "/index.html"
+
+
+def test_sam_template_defines_websocket_api_and_connections_table() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    conn_table = resources["ConnectionsTable"]["Properties"]
+    assert conn_table["BillingMode"] == "PAY_PER_REQUEST"
+    assert conn_table["GlobalSecondaryIndexes"][0]["IndexName"] == "queue-index"
+    assert conn_table["TimeToLiveSpecification"]["Enabled"] is True
+
+    ws_api = resources["WaitLessWebSocketApi"]["Properties"]
+    assert ws_api["ProtocolType"] == "WEBSOCKET"
+
+    route_keys = {
+        res["Properties"]["RouteKey"]
+        for res in resources.values()
+        if res.get("Type") == "AWS::ApiGatewayV2::Route"
+    }
+    assert route_keys == {"$connect", "$disconnect", "subscribe", "ping", "$default"}
+    assert "WebSocketUrl" in tpl["Outputs"]
