@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getToken } from "../api/visitorApi";
+import { useQueueRealtime, useVisibilityPolling } from "./useQueueRealtime";
 
-const POLL_INTERVAL_MS = 5000;
+const FALLBACK_POLL_MS = 5000;
+const LIVE_SAFETY_POLL_MS = 60000;
 const TERMINAL_STATUSES = new Set(["COMPLETED", "CANCELLED"]);
 
-export function useTokenStatus(tokenId) {
+export function useTokenStatus(tokenId, realtimeOptions = {}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
-  const dataRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchLatest = useCallback(async () => {
     if (!tokenId) {
@@ -16,87 +25,51 @@ export function useTokenStatus(tokenId) {
     }
     try {
       const next = await getToken(tokenId);
-      dataRef.current = next;
+      if (!mountedRef.current) return null;
       setData(next);
       setError(null);
       return next;
     } catch (err) {
+      if (!mountedRef.current) return null;
       setError(err);
       return null;
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [tokenId]);
 
   useEffect(() => {
-    dataRef.current = null;
     setData(null);
     setError(null);
     setLoading(true);
-
-    let cancelled = false;
-    let timerId = null;
-
-    function clearTimer() {
-      if (timerId !== null) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-    }
-
-    function isFinished() {
-      return TERMINAL_STATUSES.has(dataRef.current?.status);
-    }
-
-    function startPolling() {
-      clearTimer();
-      if (
-        cancelled ||
-        isFinished() ||
-        document.visibilityState === "hidden"
-      ) {
-        return;
-      }
-      timerId = setInterval(() => {
-        if (!cancelled && !isFinished() && document.visibilityState !== "hidden") {
-          fetchLatest();
-        } else if (isFinished()) {
-          clearTimer();
-        }
-      }, POLL_INTERVAL_MS);
-    }
-
-    async function init() {
-      const first = await fetchLatest();
-      if (!cancelled && !TERMINAL_STATUSES.has(first?.status)) {
-        startPolling();
-      }
-    }
-
-    function handleVisibilityChange() {
-      if (document.visibilityState === "hidden") {
-        clearTimer();
-      } else if (!cancelled && !isFinished()) {
-        fetchLatest();
-        startPolling();
-      }
-    }
-
-    init();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      cancelled = true;
-      clearTimer();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
+    fetchLatest();
   }, [fetchLatest]);
+
+  const isFinished = TERMINAL_STATUSES.has(data?.status);
+
+  const connectionMode = useQueueRealtime({
+    queueId: data?.queueId,
+    tokenId,
+    enabled: Boolean(tokenId) && !isFinished,
+    wsUrl: realtimeOptions.wsUrl,
+    WebSocketImpl: realtimeOptions.WebSocketImpl,
+    onQueueUpdated: fetchLatest,
+  });
+
+  useVisibilityPolling({
+    onPoll: fetchLatest,
+    intervalMs:
+      connectionMode === "live" ? LIVE_SAFETY_POLL_MS : FALLBACK_POLL_MS,
+    enabled: Boolean(tokenId) && !isFinished,
+  });
 
   return {
     data,
     error,
     loading,
-    connectionMode: "polling",
+    connectionMode,
     refresh: fetchLatest,
   };
 }

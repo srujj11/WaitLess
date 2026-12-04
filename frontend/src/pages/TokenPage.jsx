@@ -8,6 +8,7 @@ import { Spinner } from "../components/Spinner";
 import { StatusBadge } from "../components/StatusBadge";
 import { Toast } from "../components/Toast";
 import { useTokenStatus } from "../hooks/useTokenStatus";
+import { connectionLabel } from "../realtime/RealtimeClient";
 import {
   clearActiveTokenId,
   setActiveTokenId,
@@ -205,7 +206,8 @@ export function TokenPage() {
         </h1>
         <StatusBadge status={data.status} />
         <p className="ui-hint" style={{ margin: 0 }}>
-          Joined at {formatJoinedTime(data.createdAt)} · Mode: {connectionMode}
+          Joined at {formatJoinedTime(data.createdAt)} ·{" "}
+          {connectionLabel(connectionMode)}
         </p>
       </Card>
 

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { getQueue } from "../api/visitorApi";
+import { useQueueRealtime, useVisibilityPolling } from "./useQueueRealtime";
 
 const BOARD_POLL_MS = 4000;
+const LIVE_SAFETY_POLL_MS = 60000;
 
-export function useBoardStatus(queueId) {
+export function useBoardStatus(queueId, realtimeOptions = {}) {
   const [queue, setQueue] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -24,46 +26,23 @@ export function useBoardStatus(queueId) {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    let cancelled = false;
-    let timerId = null;
-
-    function clearTimer() {
-      if (timerId !== null) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-    }
-
-    function startPolling() {
-      clearTimer();
-      if (cancelled || document.visibilityState === "hidden") return;
-      timerId = setInterval(() => {
-        if (!cancelled && document.visibilityState !== "hidden") {
-          refresh();
-        }
-      }, BOARD_POLL_MS);
-    }
-
-    function handleVisibility() {
-      if (document.visibilityState === "hidden") {
-        clearTimer();
-      } else if (!cancelled) {
-        refresh();
-        startPolling();
-      }
-    }
-
-    refresh().then(() => {
-      if (!cancelled) startPolling();
-    });
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    return () => {
-      cancelled = true;
-      clearTimer();
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
+    refresh();
   }, [refresh]);
 
-  return { queue, loading, error, refresh };
+  const connectionMode = useQueueRealtime({
+    queueId,
+    enabled: Boolean(queueId),
+    wsUrl: realtimeOptions.wsUrl,
+    WebSocketImpl: realtimeOptions.WebSocketImpl,
+    onQueueUpdated: refresh,
+  });
+
+  useVisibilityPolling({
+    onPoll: refresh,
+    intervalMs:
+      connectionMode === "live" ? LIVE_SAFETY_POLL_MS : BOARD_POLL_MS,
+    enabled: Boolean(queueId),
+  });
+
+  return { queue, loading, error, connectionMode, refresh };
 }

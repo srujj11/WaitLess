@@ -5,6 +5,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useBoardStatus } from "../hooks/useBoardStatus";
+import { connectionLabel } from "../realtime/RealtimeClient";
 
 function playChime() {
   try {
@@ -32,7 +33,8 @@ function playChime() {
 
 export function DisplayBoardPage() {
   const { queueId } = useParams();
-  const { queue, loading, error, refresh } = useBoardStatus(queueId);
+  const { queue, loading, error, connectionMode, refresh } =
+    useBoardStatus(queueId);
 
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -104,6 +106,7 @@ export function DisplayBoardPage() {
           <h1 className="board-title">{queue.name}</h1>
         </div>
         <div className="row-between">
+          <span className="ui-hint">{connectionLabel(connectionMode)}</span>
           <StatusBadge status={queue.status} />
           <Button
             variant="secondary"

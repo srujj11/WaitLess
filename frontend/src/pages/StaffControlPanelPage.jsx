@@ -15,6 +15,7 @@ import { Spinner } from "../components/Spinner";
 import { StatusBadge } from "../components/StatusBadge";
 import { SummaryStrip } from "../components/SummaryStrip";
 import { useStaffQueue } from "../hooks/useStaffQueue";
+import { connectionLabel } from "../realtime/RealtimeClient";
 import { formatMinutesSince } from "../utils/timeFormat";
 
 function isTypingTarget(target) {
@@ -161,7 +162,7 @@ export function StaffControlPanelPage() {
       <Card className="stack-md">
         <div className="row-between">
           <strong>Now serving</strong>
-          <span className="ui-hint">Mode: {connectionMode}</span>
+          <span className="ui-hint">{connectionLabel(connectionMode)}</span>
         </div>
 
         {activeToken ? (

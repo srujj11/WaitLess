@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { getQueueSummary, listQueueTokens } from "../api/staffApi";
 import { getQueue } from "../api/visitorApi";
 import { useAuth } from "../auth/AuthContext";
+import { useQueueRealtime, useVisibilityPolling } from "./useQueueRealtime";
 
-const POLL_INTERVAL_MS = 5000;
+const FALLBACK_POLL_MS = 5000;
+const LIVE_SAFETY_POLL_MS = 60000;
 
-export function useStaffQueue(queueId) {
+export function useStaffQueue(queueId, realtimeOptions = {}) {
   const { getAuthHeaders } = useAuth();
   const [queue, setQueue] = useState(null);
   const [tokens, setTokens] = useState([]);
@@ -38,50 +40,23 @@ export function useStaffQueue(queueId) {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    let cancelled = false;
-    let timerId = null;
-
-    function clearTimer() {
-      if (timerId !== null) {
-        clearInterval(timerId);
-        timerId = null;
-      }
-    }
-
-    function startPolling() {
-      clearTimer();
-      if (cancelled || document.visibilityState === "hidden") {
-        return;
-      }
-      timerId = setInterval(() => {
-        if (!cancelled && document.visibilityState !== "hidden") {
-          refresh();
-        }
-      }, POLL_INTERVAL_MS);
-    }
-
-    function handleVisibility() {
-      if (document.visibilityState === "hidden") {
-        clearTimer();
-      } else if (!cancelled) {
-        refresh();
-        startPolling();
-      }
-    }
-
-    refresh().then(() => {
-      if (!cancelled) {
-        startPolling();
-      }
-    });
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    return () => {
-      cancelled = true;
-      clearTimer();
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
+    refresh();
   }, [refresh]);
+
+  const connectionMode = useQueueRealtime({
+    queueId,
+    enabled: Boolean(queueId),
+    wsUrl: realtimeOptions.wsUrl,
+    WebSocketImpl: realtimeOptions.WebSocketImpl,
+    onQueueUpdated: refresh,
+  });
+
+  useVisibilityPolling({
+    onPoll: refresh,
+    intervalMs:
+      connectionMode === "live" ? LIVE_SAFETY_POLL_MS : FALLBACK_POLL_MS,
+    enabled: Boolean(queueId),
+  });
 
   return {
     queue,
@@ -90,7 +65,7 @@ export function useStaffQueue(queueId) {
     summary,
     loading,
     error,
-    connectionMode: "polling",
+    connectionMode,
     refresh,
   };
 }

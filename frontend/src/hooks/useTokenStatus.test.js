@@ -85,4 +85,73 @@ describe("useTokenStatus", () => {
     });
     expect(getTokenSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("uses WebSocket live updates with 60s safety poll when wsUrl is provided", async () => {
+    const sockets = [];
+    class MockWs {
+      constructor(url) {
+        this.url = url;
+        this.readyState = 0;
+        sockets.push(this);
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+        this.onclose?.();
+      }
+      open() {
+        this.readyState = 1;
+        this.onopen?.();
+      }
+      push(payload) {
+        this.onmessage?.({ data: JSON.stringify(payload) });
+      }
+    }
+
+    const getTokenSpy = vi
+      .spyOn(visitorApi, "getToken")
+      .mockResolvedValue({
+        tokenId: "tok_1",
+        queueId: "q_1",
+        status: "WAITING",
+        position: 2,
+      });
+
+    const { result } = renderHook(() =>
+      useTokenStatus("tok_1", {
+        wsUrl: "wss://ws.example.com/dev",
+        WebSocketImpl: MockWs,
+      })
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(sockets).toHaveLength(1);
+    expect(result.current.connectionMode).toBe("reconnecting");
+
+    act(() => {
+      sockets[0].open();
+    });
+    expect(result.current.connectionMode).toBe("live");
+
+    // 5 seconds should NOT poll while socket is open (uses 60s safety interval)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(getTokenSpy).toHaveBeenCalledTimes(1);
+
+    // Server push refreshes immediately
+    await act(async () => {
+      sockets[0].push({ type: "queue_updated", queueId: "q_1", reason: "token_called" });
+      await Promise.resolve();
+    });
+    expect(getTokenSpy).toHaveBeenCalledTimes(2);
+
+    // 60 seconds safety poll still runs
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+    expect(getTokenSpy).toHaveBeenCalledTimes(3);
+  });
 });
