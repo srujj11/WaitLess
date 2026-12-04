@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 7 complete (ready for Phase 8)
+**Current:** Phase 8, Part 8.2
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -76,7 +76,7 @@
 - [x] 7.6 Explanation (this commit)
 
 ## Phase 8 — Analytics Dashboard
-- [ ] 8.1 Analytics calculations
+- [x] 8.1 Analytics calculations (commit c59b179)
 - [ ] 8.2 Analytics API
 - [ ] 8.3 Demo history generator
 - [ ] 8.4 Analytics page
