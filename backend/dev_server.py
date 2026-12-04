@@ -140,11 +140,32 @@ def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPSer
     return ThreadingHTTPServer((host, port), WaitLessRequestHandler)
 
 
+def seed_demo_history() -> int:
+    """Seed a separate synthetic [DEMO DATA] history queue into memory for analytics."""
+    scripts_dir = Path(__file__).resolve().parents[1]
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    from scripts.seed_history import seed_history
+
+    _, created = seed_history(
+        get_repository(),
+        queue_id="demo-analytics",
+        owner_id="dev-staff-1",
+        queue_name="Dr. Rao Analytics [DEMO DATA]",
+    )
+    return len(created)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run WaitLess local dev API server.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--seed", action="store_true", help="Seed a demo clinic queue")
+    parser.add_argument(
+        "--seed-history",
+        action="store_true",
+        help="Seed a [DEMO DATA] 7-day analytics queue",
+    )
     args = parser.parse_args()
 
     server = create_server(host=args.host, port=args.port)
@@ -154,6 +175,9 @@ def main() -> None:
             f"Seeded queue '{seeded['queueId']}' (owner: {seeded['ownerId']}, "
             f"tokens: {', '.join(seeded['tokens'])})"
         )
+    if args.seed_history:
+        total = seed_demo_history()
+        print(f"Seeded {total} synthetic [DEMO DATA] tokens for 'demo-analytics'.")
     print(f"WaitLess dev server listening on http://{args.host}:{args.port}")
     try:
         server.serve_forever()
