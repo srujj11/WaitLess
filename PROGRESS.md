@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 5 deploy-ready locally (Option A — live AWS deploy deferred; ready for Phase 6)
+**Current:** Phase 6, Part 6.2
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -60,7 +60,7 @@
 - [x] 5.6 Live checklist + Phase 5 explanation (this commit)
 
 ## Phase 6 — Real-Time Updates (WebSocket)
-- [ ] 6.1 Design and connection storage
+- [x] 6.1 Design and connection storage (commit 65e40d6)
 - [ ] 6.2 WebSocket API in SAM and its Lambdas
 - [ ] 6.3 Broadcaster
 - [ ] 6.4 Frontend realtime client
