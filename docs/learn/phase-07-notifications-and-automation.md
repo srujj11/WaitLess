@@ -35,3 +35,16 @@ Instead of slowing down **Join queue** or **Call next** to send emails inline, `
 - `infra/template.yaml` — `TokensTable` stream, `NotifierFunction`, and `NotifierDeadLetterQueue`.
 - `backend/src/waitless/handlers/notifier.py` & `backend/tests/test_notifier.py` — stream parser, templates, and idempotency tests.
 - `backend/src/waitless/repositories/dynamodb.py` — atomic `try_claim_notification`.
+
+
+## Part 7.3 — QR code poster
+### What we built (in simple words)
+Staff can open `/staff/queues/:queueId/poster` (linked directly from the Staff Dashboard and Control Panel) to generate a printable A4 poster with their queue's QR code, fallback short URL, **Print poster**, and **Download PNG** buttons.
+
+### How a QR code works (simply)
+A QR code is just a web address (`https://.../q/demo-clinic`) drawn as a black-and-white grid of squares. Any phone camera reads those squares back into text and opens the browser straight to the join page—no special app required.
+
+### Where to find it in the code
+- `frontend/src/pages/QueuePosterPage.jsx` & `QueuePosterPage.test.jsx`
+- `frontend/src/styles/global.css` (`@media print` rules for A4 layout and `.no-print`)
+- `frontend/src/App.jsx`, `StaffDashboardPage.jsx`, `StaffControlPanelPage.jsx`
