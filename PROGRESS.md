@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 8, Part 8.4
+**Current:** Phase 8 complete (ready for Phase 9)
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -79,9 +79,9 @@
 - [x] 8.1 Analytics calculations (commit c59b179)
 - [x] 8.2 Analytics API (commit 8146fe5)
 - [x] 8.3 Demo history generator (commit 172ca76)
-- [ ] 8.4 Analytics page
-- [ ] 8.5 CSV export and smarter ETA
-- [ ] 8.6 Explanation
+- [x] 8.4 Analytics page (commit 6801fa9)
+- [x] 8.5 CSV export (commit 6801fa9; optional hourly ETA stretch skipped cleanly to keep rolling-median ETA simple)
+- [x] 8.6 Explanation (this commit)
 
 ## Phase 9 — CI/CD, Monitoring & Security
 - [ ] 9.1 Stronger CI
