@@ -111,6 +111,12 @@ export function StaffDashboardPage() {
                   </Link>
                   <Link
                     className="ui-btn ui-btn--secondary"
+                    to={`/staff/queues/${encodeURIComponent(q.queueId)}/analytics`}
+                  >
+                    Analytics
+                  </Link>
+                  <Link
+                    className="ui-btn ui-btn--secondary"
                     to={`/staff/queues/${encodeURIComponent(q.queueId)}/poster`}
                   >
                     QR Poster

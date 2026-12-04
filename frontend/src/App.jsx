@@ -5,6 +5,7 @@ import { Layout } from "./components/Layout";
 import { DisplayBoardPage } from "./pages/DisplayBoardPage";
 import { Home } from "./pages/Home";
 import { NotFound } from "./pages/NotFound";
+import { QueueAnalyticsPage } from "./pages/QueueAnalyticsPage";
 import { QueueFormPage } from "./pages/QueueFormPage";
 import { QueueJoinPage } from "./pages/QueueJoinPage";
 import { QueuePosterPage } from "./pages/QueuePosterPage";
@@ -59,6 +60,14 @@ function AppShell() {
           element={
             <ProtectedRoute>
               <QueuePosterPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/staff/queues/:queueId/analytics"
+          element={
+            <ProtectedRoute>
+              <QueueAnalyticsPage />
             </ProtectedRoute>
           }
         />

@@ -32,6 +32,13 @@ export function getQueueSummary(queueId, authHeaders) {
   });
 }
 
+export function getQueueAnalytics(queueId, days, authHeaders) {
+  const query = days ? `?days=${encodeURIComponent(days)}` : "";
+  return request(`/queues/${encodeURIComponent(queueId)}/analytics${query}`, {
+    headers: authHeaders,
+  });
+}
+
 export function callNextToken(queueId, authHeaders) {
   return request(`/queues/${encodeURIComponent(queueId)}/call-next`, {
     method: "POST",

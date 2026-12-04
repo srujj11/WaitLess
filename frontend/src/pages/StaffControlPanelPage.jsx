@@ -136,6 +136,12 @@ export function StaffControlPanelPage() {
           <StatusBadge status={queue.status} />
           <Link
             className="ui-btn ui-btn--secondary"
+            to={`/staff/queues/${encodeURIComponent(queueId)}/analytics`}
+          >
+            Analytics
+          </Link>
+          <Link
+            className="ui-btn ui-btn--secondary"
             to={`/staff/queues/${encodeURIComponent(queueId)}/poster`}
           >
             QR Poster
