@@ -1,0 +1,9 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "waitless-dev"
+resolve_s3 = true
+s3_prefix = "waitless-dev"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "StageName=dev"

@@ -1,0 +1,82 @@
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+class _CfnLoader(yaml.SafeLoader):
+    """YAML loader accepting CloudFormation intrinsic tags (!Ref, !Sub, !GetAtt)."""
+
+
+def _cfn_tag(loader: yaml.SafeLoader, tag_suffix: str, node: yaml.Node) -> dict[str, Any]:
+    if isinstance(node, yaml.ScalarNode):
+        return {tag_suffix: loader.construct_scalar(node)}
+    if isinstance(node, yaml.SequenceNode):
+        return {tag_suffix: loader.construct_sequence(node)}
+    return {tag_suffix: loader.construct_mapping(node)}
+
+
+_CfnLoader.add_multi_constructor("!", _cfn_tag)
+
+
+def _load_template() -> dict[str, Any]:
+    template_path = Path(__file__).resolve().parents[2] / "infra" / "template.yaml"
+    return yaml.load(template_path.read_text(encoding="utf-8"), Loader=_CfnLoader)
+
+
+def test_sam_template_dynamodb_tables_are_on_demand_with_expected_gsis() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    for name in ("QueuesTable", "TokensTable", "CountersTable"):
+        table = resources[name]
+        assert table["Properties"]["BillingMode"] == "PAY_PER_REQUEST"
+        assert table["DeletionPolicy"] == "Retain"
+
+    queues_gsi = resources["QueuesTable"]["Properties"]["GlobalSecondaryIndexes"][0]
+    tokens_gsi = resources["TokensTable"]["Properties"]["GlobalSecondaryIndexes"][0]
+    assert queues_gsi["IndexName"] == "owner-index"
+    assert tokens_gsi["IndexName"] == "tokenId-index"
+    assert resources["TokensTable"]["Properties"]["TimeToLiveSpecification"]["Enabled"] is True
+    assert resources["CountersTable"]["Properties"]["TimeToLiveSpecification"]["Enabled"] is True
+
+
+def test_sam_template_routes_and_cognito_auth_enforcement() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    assert (
+        resources["StaffUserPool"]["Properties"]["AdminCreateUserConfig"][
+            "AllowAdminCreateUserOnly"
+        ]
+        is True
+    )
+
+    public_events = resources["PublicApiFunction"]["Properties"]["Events"]
+    assert len(public_events) == 4
+    for event in public_events.values():
+        assert "Auth" not in event["Properties"]
+
+    staff_events = resources["StaffApiFunction"]["Properties"]["Events"]
+    assert len(staff_events) == 10
+    for event in staff_events.values():
+        assert event["Properties"]["Auth"]["Authorizer"] == "CognitoJwt"
+
+
+def test_sam_template_private_s3_and_cloudfront_spa_fallback() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    pab = resources["FrontendBucket"]["Properties"]["PublicAccessBlockConfiguration"]
+    assert pab == {
+        "BlockPublicAcls": True,
+        "BlockPublicPolicy": True,
+        "IgnorePublicAcls": True,
+        "RestrictPublicBuckets": True,
+    }
+
+    dist_cfg = resources["FrontendDistribution"]["Properties"]["DistributionConfig"]
+    assert dist_cfg["DefaultRootObject"] == "index.html"
+    error_codes = {item["ErrorCode"]: item for item in dist_cfg["CustomErrorResponses"]}
+    assert error_codes[403]["ResponsePagePath"] == "/index.html"
+    assert error_codes[404]["ResponsePagePath"] == "/index.html"

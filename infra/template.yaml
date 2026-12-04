@@ -1,0 +1,399 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: WaitLess — Serverless Virtual Queue & Token System (ap-south-1)
+
+Parameters:
+  StageName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+  CorsAllowOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Allowed CloudFront origin for browser CORS requests
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 256
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        STORAGE_BACKEND: dynamodb
+        AUTH_MODE: cognito
+        WAITLESS_QUEUES_TABLE: !Ref QueuesTable
+        WAITLESS_TOKENS_TABLE: !Ref TokensTable
+        WAITLESS_COUNTERS_TABLE: !Ref CountersTable
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # DynamoDB Tables (On-demand, Retain policy for data safety)
+  # ---------------------------------------------------------------------------
+  QueuesTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "waitless-queues-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: queueId
+          AttributeType: S
+        - AttributeName: ownerId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: queueId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: owner-index
+          KeySchema:
+            - AttributeName: ownerId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  TokensTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "waitless-tokens-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: queueDay
+          AttributeType: S
+        - AttributeName: number
+          AttributeType: N
+        - AttributeName: tokenId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: queueDay
+          KeyType: HASH
+        - AttributeName: number
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: tokenId-index
+          KeySchema:
+            - AttributeName: tokenId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  CountersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "waitless-counters-${StageName}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: counterKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: counterKey
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ---------------------------------------------------------------------------
+  # Staff Authentication (Amazon Cognito — Admin-created staff only)
+  # ---------------------------------------------------------------------------
+  StaffUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "waitless-staff-${StageName}"
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+
+  StaffUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "waitless-web-${StageName}"
+      UserPoolId: !Ref StaffUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  # ---------------------------------------------------------------------------
+  # HTTP API Gateway (with JWT Authorizer and Throttling)
+  # ---------------------------------------------------------------------------
+  WaitLessHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsAllowOrigin
+          - http://localhost:5173
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - Idempotency-Key
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - OPTIONS
+      Auth:
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${StaffUserPool}"
+              audience:
+                - !Ref StaffUserPoolClient
+
+  # ---------------------------------------------------------------------------
+  # Lambda Functions (Least-privilege IAM per function)
+  # ---------------------------------------------------------------------------
+  PublicApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/src
+      Handler: waitless.handlers.public.lambda_handler
+      Environment:
+        Variables:
+          CORS_ORIGIN: !Ref CorsAllowOrigin
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref QueuesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TokensTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CountersTable
+      Events:
+        GetQueue:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}
+            Method: GET
+        JoinQueue:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}/tokens
+            Method: POST
+        GetToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /tokens/{tokenId}
+            Method: GET
+        CancelToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /tokens/{tokenId}/cancel
+            Method: POST
+
+  StaffApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/src
+      Handler: waitless.handlers.staff.lambda_handler
+      Environment:
+        Variables:
+          CORS_ORIGIN: !Ref CorsAllowOrigin
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref QueuesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TokensTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CountersTable
+      Events:
+        CreateQueue:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+        ListMyQueues:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /my/queues
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+        UpdateQueue:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoJwt
+        ListQueueTokens:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}/tokens
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+        GetQueueSummary:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}/summary
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwt
+        CallNext:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /queues/{queueId}/call-next
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+        StartToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /tokens/{tokenId}/start
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+        CompleteToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /tokens/{tokenId}/complete
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+        SkipToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /tokens/{tokenId}/skip
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+        RecallToken:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WaitLessHttpApi
+            Path: /tokens/{tokenId}/recall
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwt
+
+  # ---------------------------------------------------------------------------
+  # Static Frontend Hosting (Private S3 + CloudFront with OAC)
+  # ---------------------------------------------------------------------------
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "waitless-oac-${StageName}"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: S3Origin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: S3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          ForwardedValues:
+            QueryString: false
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontOACRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
+
+Outputs:
+  ApiUrl:
+    Description: Base HTTP API URL
+    Value: !Sub "https://${WaitLessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+  CloudFrontUrl:
+    Description: Public CloudFront URL for the WaitLess frontend
+    Value: !Sub "https://${FrontendDistribution.DomainName}"
+  FrontendBucketName:
+    Description: Private S3 bucket hosting frontend assets
+    Value: !Ref FrontendBucket
+  UserPoolId:
+    Description: Cognito User Pool ID for staff authentication
+    Value: !Ref StaffUserPool
+  UserPoolClientId:
+    Description: Cognito App Client ID
+    Value: !Ref StaffUserPoolClient
+  QueuesTableName:
+    Value: !Ref QueuesTable
+  TokensTableName:
+    Value: !Ref TokensTable
+  CountersTableName:
+    Value: !Ref CountersTable
