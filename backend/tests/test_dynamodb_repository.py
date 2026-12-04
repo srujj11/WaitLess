@@ -138,3 +138,7 @@ class TestDynamoRepository(RepositoryContractTests):
         assert [item.queue_id for item in repo.list_queues_by_status(QueueStatus.OPEN)] == [
             q.queue_id
         ]
+        raw_item = repo._tokens.get_item(
+            Key={"queueDay": f"{q.queue_id}#{token.queue_date}", "number": token.number}
+        )["Item"]
+        assert int(raw_item["ttl"]) == int(token.created_at.timestamp()) + (30 * 24 * 60 * 60)
