@@ -65,3 +65,22 @@ Every time a queue changes (someone joins, gets called, starts serving, finishes
 - `backend/src/waitless/domain/broadcaster.py` & `backend/src/waitless/common/broadcast.py` — `Broadcaster` port and `WebSocketBroadcaster`.
 - `backend/src/waitless/domain/service.py` — `_notify_queue_updated` called after every state change.
 - `backend/tests/test_broadcaster.py` — tests for `GoneException` cleanup, zero PII payloads, and error tolerance.
+
+
+## Part 6.4 — Frontend realtime client
+### What we built (in simple words)
+The browser now opens a WebSocket (`RealtimeClient`) whenever `VITE_WS_URL` is configured, keeps it alive with a 30-second `ping`, reconnects safely if Wi-Fi drops, and shows a clear status badge (`● Live`, `○ Reconnecting`, or `○ Polling`) on the visitor ticket, staff panel, and TV display board.
+
+### How it works, step by step
+1. `RealtimeClient.js` connects to `VITE_WS_URL?queueId=...` (plus optional `tokenId`), sends `{"action":"subscribe"}`, and sends `{"action":"ping"}` every 30s.
+2. If the socket drops unexpectedly, it waits 1s -> 2s -> 4s ... capped at 30s, plus ±20% random jitter so thousands of phones don't reconnect at the exact same millisecond.
+3. `useQueueRealtime` powers `useTokenStatus`, `useStaffQueue`, and `useBoardStatus`: when `● Live`, regular polling backs off to a 60s safety net; when `VITE_WS_URL` is absent or the socket is reconnecting, normal 4–5s polling takes over automatically.
+
+### Words you should know
+- **Exponential backoff with jitter** — doubling wait times after errors plus small randomness to avoid a thundering herd crashing a recovering server.
+- **Safety-net poll (60s)** — a quiet backup refresh even when WebSockets are open, catching any rare missed message.
+
+### Where to find it in the code
+- `frontend/src/realtime/RealtimeClient.js` & `RealtimeClient.test.js` — socket client, backoff, heartbeat, and unit tests.
+- `frontend/src/hooks/useQueueRealtime.js` — shared WebSocket + visibility-aware polling helper.
+- `frontend/src/hooks/useTokenStatus.js`, `useStaffQueue.js`, `useBoardStatus.js` — hooks driving `TokenPage`, `StaffControlPanelPage`, and `DisplayBoardPage`.
