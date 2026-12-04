@@ -139,3 +139,20 @@ def test_sam_template_defines_token_stream_and_notifier_with_ses_permissions() -
     assert stream_event["StartingPosition"] == "LATEST"
     assert stream_event["MaximumRetryAttempts"] == 2
     assert "DestinationConfig" in stream_event
+
+
+def test_sam_template_defines_eventbridge_sweeper_and_queue_status_gsi() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    queues_gsis = {
+        idx["IndexName"]
+        for idx in resources["QueuesTable"]["Properties"]["GlobalSecondaryIndexes"]
+    }
+    assert {"owner-index", "status-index"}.issubset(queues_gsis)
+
+    sweeper = resources["SweeperFunction"]["Properties"]
+    assert sweeper["Handler"] == "waitless.handlers.sweeper.lambda_handler"
+    schedule_event = sweeper["Events"]["NoShowSweepSchedule"]
+    assert schedule_event["Type"] == "ScheduleV2"
+    assert schedule_event["Properties"]["ScheduleExpression"] == "rate(1 minute)"

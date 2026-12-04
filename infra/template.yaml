@@ -54,6 +54,8 @@ Resources:
           AttributeType: S
         - AttributeName: createdAt
           AttributeType: S
+        - AttributeName: status
+          AttributeType: S
       KeySchema:
         - AttributeName: queueId
           KeyType: HASH
@@ -63,6 +65,14 @@ Resources:
             - AttributeName: ownerId
               KeyType: HASH
             - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: status-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: queueId
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
@@ -491,6 +501,35 @@ Resources:
             DestinationConfig:
               OnFailure:
                 Destination: !GetAtt NotifierDeadLetterQueue.Arn
+
+  # ---------------------------------------------------------------------------
+  # Auto No-Show Sweeper (EventBridge Scheduler -> Lambda)
+  # ---------------------------------------------------------------------------
+  SweeperFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/src
+      Handler: waitless.handlers.sweeper.lambda_handler
+      Environment:
+        Variables:
+          WAITLESS_WS_ENDPOINT: !Sub "https://${WaitLessWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref QueuesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TokensTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConnectionsTable
+        - Statement:
+            Effect: Allow
+            Action:
+              - execute-api:ManageConnections
+            Resource: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WaitLessWebSocketApi}/${StageName}/POST/@connections/*"
+      Events:
+        NoShowSweepSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(1 minute)
 
   # ---------------------------------------------------------------------------
   # Static Frontend Hosting (Private S3 + CloudFront with OAC)
