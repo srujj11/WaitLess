@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 from waitless.common.clock import Clock
+from waitless.domain.broadcaster import Broadcaster, NoOpBroadcaster
 from waitless.domain.service import QueueService
 from waitless.repositories.base import QueueRepository
 from waitless.repositories.connections import (
@@ -44,10 +45,28 @@ def get_connection_repository() -> ConnectionRepository:
     return _MEMORY_CONN_REPO
 
 
+def get_broadcaster() -> Broadcaster:
+    """Build WebSocketBroadcaster when WAITLESS_WS_ENDPOINT is configured."""
+    endpoint = os.environ.get("WAITLESS_WS_ENDPOINT", "").strip()
+    if endpoint:
+        from waitless.common.broadcast import WebSocketBroadcaster
+
+        return WebSocketBroadcaster(
+            connections=get_connection_repository(),
+            endpoint_url=endpoint,
+        )
+    return NoOpBroadcaster()
+
+
 def wire(
     *,
     repo: QueueRepository | None = None,
     clock: Clock | None = None,
+    broadcaster: Broadcaster | None = None,
 ) -> QueueService:
     """Construct a QueueService using explicit overrides or environment config."""
-    return QueueService(repo or get_repository(), clock or Clock())
+    return QueueService(
+        repo or get_repository(),
+        clock or Clock(),
+        broadcaster or get_broadcaster(),
+    )
