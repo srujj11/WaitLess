@@ -45,3 +45,23 @@ We added the WebSocket doorway (`WaitLessWebSocketApi`) in our AWS SAM blueprint
 - `infra/template.yaml` — `ConnectionsTable`, `WaitLessWebSocketApi`, `RealtimeFunction`, routes, and `WebSocketUrl` output.
 - `backend/src/waitless/handlers/realtime.py` & `backend/tests/test_realtime_handlers.py` — WebSocket route handler and tests.
 - `backend/src/waitless/common/wiring.py` — `get_connection_repository()`.
+
+
+## Part 6.3 — Broadcaster
+### What we built (in simple words)
+Every time a queue changes (someone joins, gets called, starts serving, finishes, is skipped/recalled/cancelled, or staff pauses/updates the queue), the backend sends a tiny `{"type":"queue_updated","queueId":...,"reason":...}` tap to every open browser watching that queue—and removes dead connections automatically.
+
+### How it works, step by step
+1. `domain/broadcaster.py` defines the `Broadcaster` interface (`Protocol`) and `NoOpBroadcaster` so pure queue domain logic stays free of `boto3` imports.
+2. `WebSocketBroadcaster` queries `ConnectionRepository` for everyone subscribed to `queueId` and posts the update via API Gateway's `apigatewaymanagementapi` (`post_to_connection`).
+3. If AWS answers `GoneException` (HTTP 410 — the tab already closed), `WebSocketBroadcaster` deletes that dead `connectionId` from DynamoDB and moves on. Any error is logged and swallowed so a missed push never breaks **Join queue** or **Call next**.
+4. In `infra/template.yaml`, `PublicApiFunction` and `StaffApiFunction` receive `WAITLESS_WS_ENDPOINT`, `ConnectionsTable` access, and `execute-api:ManageConnections`.
+
+### Words you should know
+- **`GoneException` (410)** — API Gateway's error meaning "this WebSocket tab disconnected earlier; stop messaging this `connectionId`."
+- **Best-effort broadcast** — notifying listeners is a bonus speedup; if broadcasting fails, saving the queue token must still succeed.
+
+### Where to find it in the code
+- `backend/src/waitless/domain/broadcaster.py` & `backend/src/waitless/common/broadcast.py` — `Broadcaster` port and `WebSocketBroadcaster`.
+- `backend/src/waitless/domain/service.py` — `_notify_queue_updated` called after every state change.
+- `backend/tests/test_broadcaster.py` — tests for `GoneException` cleanup, zero PII payloads, and error tolerance.
