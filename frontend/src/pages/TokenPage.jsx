@@ -8,6 +8,7 @@ import { Spinner } from "../components/Spinner";
 import { StatusBadge } from "../components/StatusBadge";
 import { Toast } from "../components/Toast";
 import { useTokenStatus } from "../hooks/useTokenStatus";
+import { useTurnAlerts } from "../hooks/useTurnAlerts";
 import { connectionLabel } from "../realtime/RealtimeClient";
 import {
   clearActiveTokenId,
@@ -77,6 +78,7 @@ export function TokenPage() {
   const { tokenId } = useParams();
   const { data, error, loading, connectionMode, refresh } =
     useTokenStatus(tokenId);
+  const alerts = useTurnAlerts(data);
 
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -197,6 +199,14 @@ export function TokenPage() {
 
       <Toast tone={banner.tone} title={banner.title} message={banner.message} />
 
+      {alerts.fallbackAlert && (
+        <Toast
+          tone="warn"
+          title={alerts.fallbackAlert.title}
+          message={alerts.fallbackAlert.message}
+        />
+      )}
+
       <Card className="token-hero">
         <p className="ui-hint" style={{ margin: 0 }}>
           {data.orgName} — {data.queueName}
@@ -224,6 +234,40 @@ export function TokenPage() {
             <p className="stat-label">Estimated wait</p>
           </div>
         </div>
+      )}
+
+      {!isFinished && (
+        <Card className="stack-sm">
+          <div className="row-between">
+            <div>
+              <strong>Turn alerts</strong>
+              <p className="ui-hint" style={{ margin: 0 }}>
+                Chime, vibrate & notify when near (while tab is open).
+              </p>
+            </div>
+            <Button
+              variant={alerts.enabled ? "primary" : "secondary"}
+              aria-pressed={alerts.enabled}
+              onClick={alerts.toggleAlerts}
+            >
+              {alerts.enabled ? "Alerts on" : "Alert me"}
+            </Button>
+          </div>
+          {alerts.enabled && (
+            <label className="row-between" style={{ fontSize: "0.875rem" }}>
+              <span>Warn me when people ahead &le;</span>
+              <select
+                aria-label="Alert threshold"
+                value={alerts.threshold}
+                onChange={(e) => alerts.setThreshold(Number(e.target.value))}
+              >
+                <option value={1}>1 person</option>
+                <option value={3}>3 people</option>
+                <option value={5}>5 people</option>
+              </select>
+            </label>
+          )}
+        </Card>
       )}
 
       {canCancel && !confirmLeave && (
