@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from threading import Lock
+from typing import Literal
 
 from waitless.domain.errors import ConflictError
 from waitless.domain.models import Queue, Token, TokenStatus
@@ -86,3 +87,16 @@ class InMemoryRepository(QueueRepository):
         del expires_at_epoch
         with self._lock:
             self._idempotency.setdefault((queue_id, idempotency_key), token_id)
+
+    def try_claim_notification(
+        self,
+        token_id: str,
+        kind: Literal["near", "called"],
+    ) -> bool:
+        attr = "notified_near" if kind == "near" else "notified_called"
+        with self._lock:
+            token = self._tokens.get(token_id)
+            if token is None or getattr(token, attr):
+                return False
+            self._tokens[token_id] = replace(token, **{attr: True})
+            return True

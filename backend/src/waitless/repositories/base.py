@@ -1,6 +1,7 @@
 """Abstract storage contract for queues and tokens."""
 
 from abc import ABC, abstractmethod
+from typing import Literal
 
 from waitless.domain.models import Queue, Token, TokenStatus
 
@@ -53,3 +54,11 @@ class QueueRepository(ABC):
         expires_at_epoch: int,
     ) -> None:
         """Persist an idempotency key -> token_id mapping with expiration epoch."""
+
+    @abstractmethod
+    def try_claim_notification(
+        self,
+        token_id: str,
+        kind: Literal["near", "called"],
+    ) -> bool:
+        """Atomically mark a token notification flag; return False if already claimed."""

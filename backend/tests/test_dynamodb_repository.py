@@ -120,3 +120,8 @@ class TestDynamoRepository(RepositoryContractTests):
         loaded_t = repo.get_token(token.token_id)
         assert loaded_t is not None
         assert type(loaded_t.number) is int
+
+        assert repo.try_claim_notification(token.token_id, "near") is True
+        assert repo.try_claim_notification(token.token_id, "near") is False
+        assert repo.try_claim_notification(token.token_id, "called") is True
+        assert repo.try_claim_notification(token.token_id, "called") is False

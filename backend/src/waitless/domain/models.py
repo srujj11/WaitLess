@@ -74,3 +74,5 @@ class Token:
     called_at: datetime | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    notified_near: bool = False
+    notified_called: bool = False

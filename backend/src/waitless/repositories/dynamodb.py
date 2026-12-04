@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 import boto3
 from boto3.dynamodb.conditions import Key
@@ -101,6 +101,8 @@ class DynamoRepository(QueueRepository):
             "visitorName": token.visitor_name,
             "isPriority": token.is_priority,
             "status": token.status.value,
+            "notifiedNear": token.notified_near,
+            "notifiedCalled": token.notified_called,
             "createdAt": _dt_to_iso(token.created_at),
             "ttl": int(token.created_at.timestamp()) + TOKEN_TTL_SECONDS,
         }
@@ -132,6 +134,8 @@ class DynamoRepository(QueueRepository):
             completed_at=(
                 _iso_to_dt(item["completedAt"]) if "completedAt" in item else None
             ),
+            notified_near=bool(item.get("notifiedNear", False)),
+            notified_called=bool(item.get("notifiedCalled", False)),
         )
 
     def save_queue(self, queue: Queue) -> None:
@@ -244,3 +248,30 @@ class DynamoRepository(QueueRepository):
             error_code = exc.response.get("Error", {}).get("Code")
             if error_code != "ConditionalCheckFailedException":
                 raise
+
+    def try_claim_notification(
+        self,
+        token_id: str,
+        kind: Literal["near", "called"],
+    ) -> bool:
+        token = self.get_token(token_id)
+        if token is None:
+            return False
+        attr_name = "notifiedNear" if kind == "near" else "notifiedCalled"
+        try:
+            self._tokens.update_item(
+                Key={
+                    "queueDay": _queue_day(token.queue_id, token.queue_date),
+                    "number": token.number,
+                },
+                UpdateExpression="SET #flag = :true",
+                ConditionExpression="attribute_not_exists(#flag) OR #flag = :false",
+                ExpressionAttributeNames={"#flag": attr_name},
+                ExpressionAttributeValues={":true": True, ":false": False},
+            )
+            return True
+        except ClientError as exc:
+            error_code = exc.response.get("Error", {}).get("Code")
+            if error_code == "ConditionalCheckFailedException":
+                return False
+            raise
