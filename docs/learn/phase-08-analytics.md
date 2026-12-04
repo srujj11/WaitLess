@@ -17,3 +17,17 @@ A standalone Python module (`domain/analytics.py`) with zero AWS dependencies th
 ### Where to find it in the code
 - `backend/src/waitless/domain/analytics.py`
 - `backend/tests/test_analytics.py`
+
+
+## Part 8.2 — Analytics API
+### What we built (in simple words)
+We added `GET /queues/{queueId}/analytics?days=7` (1 to 14 days, staff owner only) returning daily outcomes, wait/service averages and percentiles, hourly arrivals, and PII-free token timings.
+
+### How it avoids table Scans (simply)
+Instead of scanning all tokens across every clinic, `QueueService.get_queue_analytics` runs one fast DynamoDB **Query per day** (`queueId#YYYY-MM-DD`, at most 14 queries) and adds a lightweight 30-second in-Lambda TTL cache when running against DynamoDB (`STORAGE_BACKEND=dynamodb`).
+
+### Where to find it in the code
+- `backend/src/waitless/domain/service.py` — `get_queue_analytics`
+- `backend/src/waitless/common/serializers.py` — `serialize_analytics` (strips `visitorName` & `visitorEmail`)
+- `backend/src/waitless/handlers/staff.py` — route validation, 30s memo cache
+- `infra/template.yaml`, `docs/api.md`, & `backend/tests/test_analytics_api.py`
