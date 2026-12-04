@@ -3,6 +3,13 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from waitless.domain.analytics import (
+    DailyAnalytics,
+    DurationStats,
+    QueueAnalytics,
+    token_service_minutes,
+    token_wait_minutes,
+)
 from waitless.domain.models import Queue, Token
 from waitless.domain.service import (
     QueueStatusView,
@@ -104,4 +111,61 @@ def serialize_today_summary(summary: TodaySummaryView) -> dict[str, Any]:
         "cancelled": summary.cancelled,
         "total": summary.total,
         "averageServiceMinutes": summary.average_service_minutes,
+    }
+
+
+def _serialize_duration_stats(stats: DurationStats) -> dict[str, Any]:
+    return {
+        "count": stats.count,
+        "avgMinutes": stats.avg_minutes,
+        "medianMinutes": stats.median_minutes,
+        "p90Minutes": stats.p90_minutes,
+    }
+
+
+def _serialize_daily_analytics(day: DailyAnalytics) -> dict[str, Any]:
+    return {
+        "queueDate": day.queue_date,
+        "total": day.total,
+        "served": day.served,
+        "skipped": day.skipped,
+        "cancelled": day.cancelled,
+        "noShowRate": day.no_show_rate,
+        "waitStats": _serialize_duration_stats(day.wait_stats),
+        "serviceStats": _serialize_duration_stats(day.service_stats),
+    }
+
+
+def serialize_analytics(
+    analytics: QueueAnalytics,
+    tokens: list[Token],
+) -> dict[str, Any]:
+    """Serialize multi-day analytics plus PII-free token timings for CSV export."""
+    return {
+        "days": analytics.days,
+        "timezone": analytics.timezone,
+        "totals": _serialize_daily_analytics(analytics.totals),
+        "daily": [_serialize_daily_analytics(d) for d in analytics.daily],
+        "hourly": [{"hour": b.hour, "count": b.count} for b in analytics.hourly],
+        "peakHours": analytics.peak_hours,
+        "tokens": [
+            {
+                "tokenId": t.token_id,
+                "queueDate": t.queue_date,
+                "displayCode": t.display_code,
+                "status": t.status.value,
+                "isPriority": t.is_priority,
+                "createdAt": _iso(t.created_at),
+                "calledAt": _iso(t.called_at),
+                "startedAt": _iso(t.started_at),
+                "completedAt": _iso(t.completed_at),
+                "waitMinutes": (
+                    round(w, 2) if (w := token_wait_minutes(t)) is not None else None
+                ),
+                "serviceMinutes": (
+                    round(s, 2) if (s := token_service_minutes(t)) is not None else None
+                ),
+            }
+            for t in tokens
+        ],
     }

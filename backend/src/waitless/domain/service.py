@@ -3,9 +3,10 @@
 import re
 import secrets
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import date, timedelta
 
 from waitless.common.clock import Clock
+from waitless.domain.analytics import QueueAnalytics, compute_queue_analytics
 from waitless.domain.broadcaster import Broadcaster, NoOpBroadcaster
 from waitless.domain.errors import (
     ConflictError,
@@ -480,6 +481,29 @@ class QueueService:
             total=len(day_tokens),
             average_service_minutes=average_service_minutes(queue, day_tokens),
         )
+
+    def get_queue_analytics(
+        self,
+        queue_id: str,
+        owner_id: str,
+        *,
+        days: int = 7,
+    ) -> tuple[QueueAnalytics, list[Token]]:
+        """Aggregate up to 14 days of analytics using one query per queue-day partition."""
+        if isinstance(days, bool) or not isinstance(days, int) or days < 1 or days > 14:
+            raise ValidationError("days must be an integer between 1 and 14")
+        queue = self._require_queue(queue_id)
+        self._require_owner(queue, owner_id)
+        end_date = date.fromisoformat(queue_date_for(self._clock.now(), queue.timezone))
+        tokens_by_day: list[tuple[str, list[Token]]] = []
+        all_tokens: list[Token] = []
+        for offset in range(days - 1, -1, -1):
+            day_str = (end_date - timedelta(days=offset)).isoformat()
+            day_tokens = self._repo.list_tokens(queue_id, day_str)
+            tokens_by_day.append((day_str, day_tokens))
+            all_tokens.extend(day_tokens)
+        analytics = compute_queue_analytics(tokens_by_day, timezone=queue.timezone)
+        return analytics, all_tokens
 
     def call_next(self, queue_id: str, owner_id: str) -> Token | None:
         """Call the next waiting token for today, or return None if none are waiting."""
