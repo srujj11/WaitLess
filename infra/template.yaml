@@ -219,6 +219,7 @@ Resources:
   PublicApiFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "waitless-public-${StageName}"
       CodeUri: ../backend/src
       Handler: waitless.handlers.public.lambda_handler
       Environment:
@@ -268,6 +269,7 @@ Resources:
   StaffApiFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "waitless-staff-${StageName}"
       CodeUri: ../backend/src
       Handler: waitless.handlers.staff.lambda_handler
       Environment:
@@ -391,6 +393,7 @@ Resources:
   RealtimeFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "waitless-realtime-${StageName}"
       CodeUri: ../backend/src
       Handler: waitless.handlers.realtime.lambda_handler
       Policies:
@@ -479,6 +482,7 @@ Resources:
   NotifierFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "waitless-notifier-${StageName}"
       CodeUri: ../backend/src
       Handler: waitless.handlers.notifier.lambda_handler
       Environment:
@@ -516,6 +520,7 @@ Resources:
   SweeperFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "waitless-sweeper-${StageName}"
       CodeUri: ../backend/src
       Handler: waitless.handlers.sweeper.lambda_handler
       Environment:
@@ -605,6 +610,39 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
 
+  # ---------------------------------------------------------------------------
+  # CloudWatch Log Retention (14 days — avoids unbounded storage costs)
+  # ---------------------------------------------------------------------------
+  PublicApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/waitless-public-${StageName}"
+      RetentionInDays: 14
+
+  StaffApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/waitless-staff-${StageName}"
+      RetentionInDays: 14
+
+  RealtimeLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/waitless-realtime-${StageName}"
+      RetentionInDays: 14
+
+  NotifierLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/waitless-notifier-${StageName}"
+      RetentionInDays: 14
+
+  SweeperLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/waitless-sweeper-${StageName}"
+      RetentionInDays: 14
+
 Outputs:
   ApiUrl:
     Description: Base HTTP API URL
@@ -618,6 +656,9 @@ Outputs:
   FrontendBucketName:
     Description: Private S3 bucket hosting frontend assets
     Value: !Ref FrontendBucket
+  FrontendDistributionId:
+    Description: CloudFront distribution ID for cache invalidation
+    Value: !Ref FrontendDistribution
   UserPoolId:
     Description: Cognito User Pool ID for staff authentication
     Value: !Ref StaffUserPool

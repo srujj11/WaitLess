@@ -157,3 +157,17 @@ def test_sam_template_defines_eventbridge_sweeper_and_queue_status_gsi() -> None
     schedule_event = sweeper["Events"]["NoShowSweepSchedule"]
     assert schedule_event["Type"] == "ScheduleV2"
     assert schedule_event["Properties"]["ScheduleExpression"] == "rate(1 minute)"
+
+
+def test_sam_template_sets_14_day_log_retention_and_distribution_output() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    log_groups = [
+        res for res in resources.values() if res.get("Type") == "AWS::Logs::LogGroup"
+    ]
+    assert len(log_groups) == 5
+    for lg in log_groups:
+        assert lg["Properties"]["RetentionInDays"] == 14
+
+    assert "FrontendDistributionId" in tpl["Outputs"]

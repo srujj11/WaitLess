@@ -20,3 +20,14 @@ Running `npm audit --omit=dev --audit-level=high` flagged advisories inside `rea
 ### Where to find it in the code
 - `docs/deploy-oidc.md` — exact OIDC provider setup and branch-pinned IAM trust policy.
 - `.github/workflows/deploy.yml` — full CI -> OIDC -> SAM -> S3/CloudFront -> smoke test workflow.
+
+
+## Part 9.3 — Structured logging and log retention
+### What we built (in simple words)
+Every Lambda (`PublicApi`, `StaffApi`, `Realtime`, `Notifier`, `Sweeper`) now writes compact JSON log lines with `request_id`, `route`, `status`, `duration_ms`, and `queue_id` while automatically stripping visitor names and emails (`_FORBIDDEN_PII_KEYS`). CloudWatch Logs retention is capped at **14 days** so old logs don't accumulate monthly bills (`ADR 007`).
+
+### Where to find it in the code
+- `backend/src/waitless/common/logging.py` & `http.py` (`trace_lambda`, `log_request`, `log_event`)
+- `docs/decisions/007-structured-logging-custom-vs-powertools.md`
+- `docs/runbook.md` — CloudWatch Logs Insights queries
+- `infra/template.yaml` — `AWS::Logs::LogGroup` with `RetentionInDays: 14`
