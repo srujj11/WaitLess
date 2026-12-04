@@ -5,10 +5,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
 
 jobs:
   backend:
-    name: Backend (ruff & pytest)
+    name: Backend (ruff, pytest, coverage & pip-audit)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,11 +31,29 @@ jobs:
       - name: Run ruff linter
         run: python -m ruff check .
 
-      - name: Run pytest
-        run: python -m pytest
+      - name: Run pytest with minimum 85% coverage gate
+        run: python -m pytest --cov=waitless --cov-report=term-missing --cov-fail-under=85
+
+      - name: Audit Python dependencies
+        run: python -m pip_audit -r requirements-dev.txt
+
+  sam-lint:
+    name: SAM Template Validate & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up AWS SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Validate and lint SAM template
+        run: sam validate --template-file infra/template.yaml --lint
 
   frontend:
-    name: Frontend (lint, test & build)
+    name: Frontend (lint, audit, test & build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -55,6 +74,10 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Audit npm dependencies (report high+ advisories without blind --force)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
 
       - name: Run Vitest
         run: npm test
