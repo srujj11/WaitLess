@@ -1,6 +1,6 @@
 # WaitLess — Progress
 
-**Current:** Phase 6, Part 6.5
+**Current:** Phase 6 complete (ready for Phase 7)
 **Last updated:** 2026-12-04
 
 ## Phase 0 — Foundation
@@ -64,8 +64,8 @@
 - [x] 6.2 WebSocket API in SAM and its Lambdas (commits 67d8589, 3f0fd37)
 - [x] 6.3 Broadcaster (commits be75c50, 4402ecf)
 - [x] 6.4 Frontend realtime client (commits f1a4a12, 55d096b)
-- [ ] 6.5 Measure it (latency benchmark)
-- [ ] 6.6 Explanation
+- [x] 6.5 Measure it (latency benchmark) (commit f3decb8)
+- [x] 6.6 Explanation (this commit)
 
 ## Phase 7 — Notifications, QR Poster & Automation
 - [ ] 7.1 Browser alerts (sound, vibration, notification)

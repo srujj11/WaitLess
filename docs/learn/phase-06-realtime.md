@@ -84,3 +84,60 @@ The browser now opens a WebSocket (`RealtimeClient`) whenever `VITE_WS_URL` is c
 - `frontend/src/realtime/RealtimeClient.js` & `RealtimeClient.test.js` — socket client, backoff, heartbeat, and unit tests.
 - `frontend/src/hooks/useQueueRealtime.js` — shared WebSocket + visibility-aware polling helper.
 - `frontend/src/hooks/useTokenStatus.js`, `useStaffQueue.js`, `useBoardStatus.js` — hooks driving `TokenPage`, `StaffControlPanelPage`, and `DisplayBoardPage`.
+
+
+## Part 6.5 — Measure it (latency benchmark)
+### What we built (in simple words)
+We created `scripts/realtime_load_test.py` to open N WebSocket connections to the same queue, make a real API update, and calculate min, median (p50), p95, and max fan-out latency. Because AWS deployment is pending under ADR 004, `docs/benchmarks/realtime.md` records the metric slots honestly as `[PENDING AWS DEPLOYMENT]` without fabricated timings.
+
+### Words you should know
+- **Fan-out latency** — total milliseconds from a queue change until every watching browser receives the WebSocket push.
+- **p95 latency** — the speed met by 95% of deliveries, showing tail delays that averages hide.
+
+### Where to find it in the code
+- `scripts/realtime_load_test.py` & `backend/tests/test_realtime_load_test.py` — async fan-out script and percentile unit tests.
+- `docs/benchmarks/realtime.md` — benchmark methodology and pending AWS measurement table.
+
+## Interview Questions & Answers (Phase 6)
+
+1. **Polling vs WebSocket vs Server-Sent Events (SSE) — differences and when to use each?**  
+   Polling asks the server repeatedly on a timer (simple, works everywhere, higher idle traffic). SSE keeps a single HTTP response open for server-to-browser text pushes (great when no two-way messages are needed, HTTP-only). WebSocket upgrades once to a full two-way connection so either side can push anytime, and AWS API Gateway supports WebSockets natively for Lambda without holding servers running (`ADR 005`).
+
+2. **How does a WebSocket connection start?**  
+   The browser sends a normal HTTP `GET` request with headers asking to `Upgrade: websocket`. Once API Gateway accepts (`101 Switching Protocols`), the connection stays open as a lightweight persistent socket (`$connect`) until either side hangs up (`$disconnect`).
+
+3. **API Gateway WebSocket doesn't keep a server for you — how do you know who to send a message to?**  
+   API Gateway holds the physical TCP sockets for us and gives each browser a unique `connectionId`. On `$connect` or `subscribe`, `handlers/realtime.py` stores `(connectionId, queueId, ttl)` in DynamoDB (`waitless-connections`), and later `WebSocketBroadcaster` queries the `queue-index` GSI and posts to API Gateway's `@connections/{connectionId}` management URL.
+
+4. **What happens when a user's phone loses network? How does our client recover?**  
+   When the socket closes or times out, `RealtimeClient` switches status to `reconnecting` (shown as `○ Reconnecting`), keeps the hook's 4–5s HTTP polling active so updates are never missed offline, and retries opening the WebSocket with exponential backoff + jitter. Once reconnected (`onopen`), it resets backoff and re-sends `subscribe`.
+
+5. **What is exponential backoff with jitter and why add randomness?**  
+   Exponential backoff doubles the wait between failed retries (`1s -> 2s -> 4s ...` capped at `30s`) so a struggling backend isn't hammered continuously. Jitter adds randomness (±20%) so 500 phones disconnecting during a brief blip don't all wake up and reconnect on the exact same millisecond (preventing a "thundering herd").
+
+6. **Why do we need a heartbeat / `ping`?**  
+   API Gateway automatically closes idle WebSocket connections after 10 minutes with zero traffic. Sending `{"action":"ping"}` every 30 seconds keeps active tabs alive and detects dead connections quickly so the client can reconnect cleanly.
+
+7. **Why is there a TTL on connection records?**  
+   If a phone's battery dies or enters an elevator without sending a graceful TCP close (`$disconnect`), DynamoDB would keep orphan rows forever. Setting a 2-hour epoch `ttl` lets DynamoDB's built-in TTL reaper auto-delete abandoned connection records for free.
+
+8. **What is a `GoneException` and how do we handle it?**  
+   When `WebSocketBroadcaster` posts to an old `connectionId` whose socket already closed, API Gateway throws `GoneException` (HTTP 410). Our broadcaster catches it, immediately calls `remove_connection(connectionId)` to clean up DynamoDB, and continues notifying the rest of the subscribers.
+
+9. **Why must a failed broadcast never fail the main request?**  
+   Saving the visitor's ticket or calling the next patient in DynamoDB is the source of truth; pushing a WebSocket notification is an optimization. Because broadcasts run inside `try/except`, even an outage in the push path never rolls back or throws a `500` on **Join queue** or **Call next**, and clients still get updates via safety-net polling.
+
+10. **Why do we broadcast only tiny messages without personal data?**  
+    Sending only `{"type":"queue_updated","queueId":"...","reason":"..."}` protects visitor privacy (no names or emails ever leave over shared queue notifications), keeps payloads tiny to fit well inside WebSocket frame costs, and guarantees everyone fetches role-appropriate data over authenticated/public REST endpoints.
+
+11. **How would this design change with 100,000 simultaneous connections?**  
+    A single Lambda invocation looping sequentially over 100,000 HTTP `post_to_connection` calls would exceed Lambda's timeout. At that scale we'd publish one event to SNS/SQS or EventBridge per queue change and shard batches of ~100 connection IDs across parallel worker Lambdas (or shard connections into sub-topics / push notifications for mobile).
+
+12. **What do the p95 latency numbers mean? Why p95 instead of the average?**  
+    `p95` means 95 out of 100 clients receive the update at or faster than that time. Averages hide slow tail outliers (e.g., 95 people at 40ms and 5 stuck at 2,000ms look fine on a mean, whereas `p95` exposes the slow tail). In WaitLess's `docs/benchmarks/realtime.md`, live AWS numbers stay marked `[PENDING AWS DEPLOYMENT]` until a stack is deployed.
+
+13. **Why keep polling as a fallback?**  
+    Campus or hospital guest Wi-Fi networks sometimes block WebSockets or fail mid-visit, and local dev runs without `VITE_WS_URL`. Keeping `useVisibilityPolling` automatically handles both — using fast 4–5s polling when offline/polling and a quiet 60s safety check even when `● Live`.
+
+## 30-second interview pitch (Phase 6)
+> "WaitLess started with visibility-aware polling, then upgraded to serverless WebSockets on AWS API Gateway v2. Because Lambda functions don't hold open sockets, `$connect`, `subscribe`, and `$disconnect` store connection IDs with a 2-hour TTL in DynamoDB, and queue state changes push a privacy-safe `queue_updated` tap via `apigatewaymanagementapi`, cleaning up `GoneException` rows automatically. On the React client, `RealtimeClient` handles 30-second heartbeats and jittered exponential backoff reconnects while seamlessly falling back to polling whenever WebSockets aren't configured or drop."
