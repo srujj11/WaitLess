@@ -54,6 +54,8 @@ Resources:
     Properties:
       TableName: !Sub "waitless-queues-${StageName}"
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: queueId
           AttributeType: S
@@ -198,6 +200,10 @@ Resources:
       DefaultRouteSettings:
         ThrottlingBurstLimit: 50
         ThrottlingRateLimit: 25
+      RouteSettings:
+        "POST /queues/{queueId}/tokens":
+          ThrottlingBurstLimit: 10
+          ThrottlingRateLimit: 5
       CorsConfiguration:
         AllowOrigins:
           - !Ref CorsAllowOrigin
@@ -572,6 +578,28 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  FrontendSecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "waitless-security-headers-${StageName}"
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.execute-api.ap-south-1.amazonaws.com wss://*.execute-api.ap-south-1.amazonaws.com https://cognito-idp.ap-south-1.amazonaws.com; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'"
+            Override: true
+
   FrontendDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -590,6 +618,7 @@ Resources:
           AllowedMethods: [GET, HEAD, OPTIONS]
           CachedMethods: [GET, HEAD]
           Compress: true
+          ResponseHeadersPolicyId: !Ref FrontendSecurityHeadersPolicy
           ForwardedValues:
             QueryString: false
         CustomErrorResponses:

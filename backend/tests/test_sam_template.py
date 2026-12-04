@@ -200,3 +200,30 @@ def test_sam_template_defines_cloudwatch_dashboard_and_sns_alarms() -> None:
     for alarm in alarms.values():
         assert alarm["AlarmActions"] == [{"Ref": "AlertsTopic"}]
     assert alarms["SweeperMissedScheduleAlarm"]["TreatMissingData"] == "breaching"
+
+
+def test_sam_template_hardening_throttling_headers_and_pitr() -> None:
+    tpl = _load_template()
+    resources = tpl["Resources"]
+
+    queues_pitr = resources["QueuesTable"]["Properties"]["PointInTimeRecoverySpecification"]
+    assert queues_pitr["PointInTimeRecoveryEnabled"] is True
+
+    http_api = resources["WaitLessHttpApi"]["Properties"]
+    join_throttle = http_api["RouteSettings"]["POST /queues/{queueId}/tokens"]
+    default_rate = http_api["DefaultRouteSettings"]["ThrottlingRateLimit"]
+    assert join_throttle["ThrottlingRateLimit"] < default_rate
+
+    headers_cfg = resources["FrontendSecurityHeadersPolicy"]["Properties"][
+        "ResponseHeadersPolicyConfig"
+    ]["SecurityHeadersConfig"]
+    assert headers_cfg["StrictTransportSecurity"]["AccessControlMaxAgeSec"] == 31536000
+    assert headers_cfg["ContentTypeOptions"]["Override"] is True
+    assert headers_cfg["FrameOptions"]["FrameOption"] == "DENY"
+    assert headers_cfg["ReferrerPolicy"]["ReferrerPolicy"] == "strict-origin-when-cross-origin"
+    assert "frame-ancestors 'none'" in headers_cfg["ContentSecurityPolicy"]["ContentSecurityPolicy"]
+
+    cache_cfg = resources["FrontendDistribution"]["Properties"]["DistributionConfig"][
+        "DefaultCacheBehavior"
+    ]
+    assert cache_cfg["ResponseHeadersPolicyId"] == {"Ref": "FrontendSecurityHeadersPolicy"}
