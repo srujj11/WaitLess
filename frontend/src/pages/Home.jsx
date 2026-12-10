@@ -28,9 +28,10 @@ export function Home() {
 
   return (
     <div className="stack-md">
-      <Card className="stack-sm">
-        <h1>WaitLess</h1>
-        <p className="ui-hint">
+      <Card className="hero-card stack-sm">
+        <span className="ui-eyebrow">No app download · Live turn updates</span>
+        <h1 style={{ margin: 0, fontSize: "2.15rem" }}>WaitLess</h1>
+        <p className="ui-hint" style={{ fontSize: "1.02rem" }}>
           Skip the physical line. Join a clinic, bank, or office queue from your
           phone and watch your turn live.
         </p>
@@ -53,13 +54,13 @@ export function Home() {
               aria-describedby={error ? "queue-code-error" : "queue-code-hint"}
             />
             <p id="queue-code-hint" className="ui-hint">
-              Usually scanned from the QR poster at the counter.
+              Enter the short code printed below the QR poster at the counter.
             </p>
             {error && (
               <p
                 id="queue-code-error"
                 role="alert"
-                style={{ margin: 0, color: "var(--color-danger)" }}
+                style={{ margin: 0, color: "var(--color-danger)", fontWeight: 600 }}
               >
                 {error}
               </p>
@@ -68,8 +69,36 @@ export function Home() {
           <Button type="submit" fullWidth>
             Open Queue
           </Button>
+          <div className="row-between" style={{ paddingTop: "0.25rem" }}>
+            <span className="ui-hint">Just exploring locally?</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate("/q/demo-clinic")}
+            >
+              Try demo-clinic
+            </Button>
+          </div>
         </form>
       </Card>
+
+      <section className="steps-grid" aria-label="How WaitLess works">
+        <div className="step-card">
+          <span className="step-num">1</span>
+          <strong>Join in seconds</strong>
+          <p className="ui-hint">Scan a QR poster or type the queue code — no login needed.</p>
+        </div>
+        <div className="step-card">
+          <span className="step-num">2</span>
+          <strong>Wait anywhere</strong>
+          <p className="ui-hint">See exact people ahead and realistic wait estimates live.</p>
+        </div>
+        <div className="step-card">
+          <span className="step-num">3</span>
+          <strong>Arrive on time</strong>
+          <p className="ui-hint">Opt in to sound, vibration, or email nudges when near.</p>
+        </div>
+      </section>
     </div>
   );
 }

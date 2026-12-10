@@ -105,17 +105,18 @@ export function DisplayBoardPage() {
           <p className="board-org">{queue.orgName}</p>
           <h1 className="board-title">{queue.name}</h1>
         </div>
-        <div className="row-between">
-          <span className="ui-hint">{connectionLabel(connectionMode)}</span>
+        <div className="row-wrap">
+          <span className="ui-badge ui-badge--neutral">{connectionLabel(connectionMode)}</span>
           <StatusBadge status={queue.status} />
           <Button
             variant="secondary"
+            size="sm"
             aria-pressed={soundEnabled}
             onClick={() => setSoundEnabled((prev) => !prev)}
           >
             {soundEnabled ? "Mute chime" : "Enable chime"}
           </Button>
-          <Button variant="secondary" onClick={toggleFullscreen}>
+          <Button variant="secondary" size="sm" onClick={toggleFullscreen}>
             {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
           </Button>
         </div>
@@ -136,9 +137,10 @@ export function DisplayBoardPage() {
             <p className="board-empty">No tokens waiting</p>
           ) : (
             <ul className="board-next-list">
-              {nextUp.map((code) => (
+              {nextUp.map((code, idx) => (
                 <li key={code} className="board-next-item">
-                  {code}
+                  <span className="board-next-rank">#{idx + 1}</span>
+                  <span>{code}</span>
                 </li>
               ))}
             </ul>

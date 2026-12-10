@@ -128,31 +128,37 @@ export function StaffControlPanelPage() {
   return (
     <div className="stack-md">
       <div className="row-between">
-        <div>
-          <p className="ui-hint">{queue.orgName}</p>
+        <div className="stack-sm" style={{ gap: "0.2rem" }}>
+          <span className="ui-eyebrow">{queue.orgName}</span>
           <h1 style={{ margin: 0 }}>{queue.name}</h1>
         </div>
-        <div className="row-between">
+        <div className="row-wrap">
           <StatusBadge status={queue.status} />
           <Link
-            className="ui-btn ui-btn--secondary"
+            className="ui-btn ui-btn--secondary ui-btn--sm"
             to={`/staff/queues/${encodeURIComponent(queueId)}/analytics`}
           >
             Analytics
           </Link>
           <Link
-            className="ui-btn ui-btn--secondary"
+            className="ui-btn ui-btn--secondary ui-btn--sm"
             to={`/staff/queues/${encodeURIComponent(queueId)}/poster`}
           >
             QR Poster
           </Link>
           <Link
-            className="ui-btn ui-btn--secondary"
+            className="ui-btn ui-btn--secondary ui-btn--sm"
             to={`/board/${encodeURIComponent(queueId)}`}
           >
             TV Board
           </Link>
-          <Link className="ui-btn ui-btn--secondary" to="/staff">
+          <Link
+            className="ui-btn ui-btn--secondary ui-btn--sm"
+            to={`/staff/queues/${encodeURIComponent(queueId)}/edit`}
+          >
+            Settings
+          </Link>
+          <Link className="ui-btn ui-btn--ghost ui-btn--sm" to="/staff">
             All queues
           </Link>
         </div>
@@ -171,130 +177,148 @@ export function StaffControlPanelPage() {
 
       <SummaryStrip summary={summary} />
 
-      <Card className="stack-md">
-        <div className="row-between">
-          <strong>Now serving</strong>
-          <span className="ui-hint">{connectionLabel(connectionMode)}</span>
-        </div>
-
-        {activeToken ? (
+      <div className="staff-workspace-grid">
+        <Card className="stack-md ui-card--accent">
           <div className="row-between">
-            <div>
-              <p className="token-code" style={{ fontSize: "2.5rem" }}>
-                {activeToken.displayCode}
-              </p>
-              <p style={{ margin: 0, fontWeight: 700, fontSize: "1.125rem" }}>
-                {activeToken.visitorName}
-              </p>
-            </div>
-            <div className="stack-sm" style={{ alignItems: "flex-end" }}>
-              <StatusBadge status={activeToken.status} />
-              <span className="ui-hint">
-                In state {formatMinutesSince(stateTimestamp)}
-              </span>
-            </div>
+            <strong>Now serving</strong>
+            <span className="ui-hint">{connectionLabel(connectionMode)}</span>
           </div>
-        ) : (
-          <p className="ui-hint">
-            No active token right now.{" "}
-            {orderedWaiting.length > 0
-              ? "Click Call next to bring up the next visitor."
-              : "Nobody is waiting yet."}
-          </p>
-        )}
 
-        <div className="action-grid">
-          <Button
-            variant="primary"
-            disabled={!canCallNext}
-            onClick={() => runAction(() => callNextToken(queueId, getAuthHeaders()))}
-          >
-            Call next
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!canStart}
-            onClick={() =>
-              runAction(() => startToken(activeToken.tokenId, getAuthHeaders()))
-            }
-          >
-            Start
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!canComplete}
-            onClick={() =>
-              runAction(() =>
-                completeToken(activeToken.tokenId, getAuthHeaders())
-              )
-            }
-          >
-            Complete
-          </Button>
-          <Button
-            variant="danger"
-            disabled={!canSkip}
-            onClick={() =>
-              runAction(() => skipToken(activeToken.tokenId, getAuthHeaders()))
-            }
-          >
-            Skip
-          </Button>
-        </div>
-
-        <p className="ui-hint">
-          Shortcuts: <kbd>N</kbd> Call next · <kbd>C</kbd> Complete
-        </p>
-      </Card>
-
-      <Card className="stack-sm">
-        <h2 style={{ margin: 0 }}>Waiting list ({orderedWaiting.length})</h2>
-        {orderedWaiting.length === 0 ? (
-          <p className="ui-hint">No visitors waiting right now.</p>
-        ) : (
-          <ul className="waiting-list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {orderedWaiting.map((tok, index) => (
-              <li key={tok.tokenId} className="waiting-row">
-                <div className="row-between">
-                  <div className="row-between" style={{ gap: "0.5rem" }}>
-                    <span className="ui-hint">#{index + 1}</span>
-                    <strong>{tok.displayCode}</strong>
-                    <span>{tok.visitorName}</span>
-                    {tok.isPriority && (
-                      <span className="ui-badge ui-badge--warn">★ Priority</span>
-                    )}
-                  </div>
-                  <span className="ui-hint">
-                    Waiting {formatMinutesSince(tok.createdAt)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      {skippedTokens.length > 0 && (
-        <Card className="stack-sm">
-          <h2 style={{ margin: 0 }}>Skipped ({skippedTokens.length})</h2>
-          {skippedTokens.map((tok) => (
-            <div key={tok.tokenId} className="row-between">
-              <span>
-                <strong>{tok.displayCode}</strong> — {tok.visitorName}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={actionBusy || Boolean(activeToken)}
-                onClick={() =>
-                  runAction(() => recallToken(tok.tokenId, getAuthHeaders()))
-                }
-              >
-                Recall
-              </Button>
+          {activeToken ? (
+            <div className="row-between">
+              <div>
+                <p className="token-code" style={{ fontSize: "2.75rem" }}>
+                  {activeToken.displayCode}
+                </p>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: "1.15rem" }}>
+                  {activeToken.visitorName}
+                </p>
+              </div>
+              <div className="stack-sm" style={{ alignItems: "flex-end" }}>
+                <StatusBadge status={activeToken.status} />
+                <span className="ui-hint">
+                  In state {formatMinutesSince(stateTimestamp)}
+                </span>
+              </div>
             </div>
-          ))}
+          ) : (
+            <div className="stat-box stat-box--subtle" style={{ textAlign: "left" }}>
+              <p className="ui-hint" style={{ margin: 0 }}>
+                No active token right now.{" "}
+                {orderedWaiting.length > 0
+                  ? "Click Call next to bring up the next visitor."
+                  : "Nobody is waiting yet."}
+              </p>
+            </div>
+          )}
+
+          <div className="action-grid">
+            <Button
+              variant="primary"
+              disabled={!canCallNext}
+              onClick={() => runAction(() => callNextToken(queueId, getAuthHeaders()))}
+            >
+              Call next
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!canStart}
+              onClick={() =>
+                runAction(() => startToken(activeToken.tokenId, getAuthHeaders()))
+              }
+            >
+              Start
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!canComplete}
+              onClick={() =>
+                runAction(() =>
+                  completeToken(activeToken.tokenId, getAuthHeaders())
+                )
+              }
+            >
+              Complete
+            </Button>
+            <Button
+              variant="danger"
+              disabled={!canSkip}
+              onClick={() =>
+                runAction(() => skipToken(activeToken.tokenId, getAuthHeaders()))
+              }
+            >
+              Skip
+            </Button>
+          </div>
+
+          <p className="ui-hint">
+            Shortcuts: <kbd>N</kbd> Call next · <kbd>C</kbd> Complete
+          </p>
         </Card>
-      )}
+
+        <div className="stack-md">
+          <Card className="stack-sm">
+            <div className="row-between">
+              <h2 style={{ margin: 0 }}>Waiting list ({orderedWaiting.length})</h2>
+              <Link
+                className="ui-btn ui-btn--ghost ui-btn--sm"
+                to={`/q/${encodeURIComponent(queueId)}`}
+              >
+                + Add walk-in
+              </Link>
+            </div>
+            {orderedWaiting.length === 0 ? (
+              <p className="ui-hint">No visitors waiting right now.</p>
+            ) : (
+              <ul className="waiting-list">
+                {orderedWaiting.map((tok, index) => (
+                  <li
+                    key={tok.tokenId}
+                    className={`waiting-row ${index === 0 ? "waiting-row--next" : ""}`}
+                  >
+                    <div className="row-between" style={{ flexWrap: "nowrap" }}>
+                      <div className="row-wrap" style={{ minWidth: 0 }}>
+                        <span className="rank-pill">#{index + 1}</span>
+                        <strong>{tok.displayCode}</strong>
+                        <span>{tok.visitorName}</span>
+                        {tok.isPriority && (
+                          <span className="ui-badge ui-badge--warn">★ Priority</span>
+                        )}
+                      </div>
+                      <span className="ui-hint" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                        Waiting {formatMinutesSince(tok.createdAt)}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          {skippedTokens.length > 0 && (
+            <Card className="stack-sm">
+              <h2 style={{ margin: 0 }}>Skipped ({skippedTokens.length})</h2>
+              {skippedTokens.map((tok) => (
+                <div key={tok.tokenId} className="waiting-row row-between">
+                  <span>
+                    <strong>{tok.displayCode}</strong> — {tok.visitorName}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={actionBusy || Boolean(activeToken)}
+                    onClick={() =>
+                      runAction(() => recallToken(tok.tokenId, getAuthHeaders()))
+                    }
+                  >
+                    Recall
+                  </Button>
+                </div>
+              ))}
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -99,11 +99,12 @@ export function QueueAnalyticsPage() {
 
       <div className="row-between" role="group" aria-label="Date range">
         <span className="ui-hint">Showing last {days} {days === 1 ? "day" : "days"}</span>
-        <div className="row-between">
+        <div className="segmented-group">
           {RANGE_OPTIONS.map((opt) => (
             <Button
               key={opt.days}
-              variant={days === opt.days ? "primary" : "secondary"}
+              size="sm"
+              variant={days === opt.days ? "primary" : "ghost"}
               aria-pressed={days === opt.days}
               onClick={() => setDays(opt.days)}
             >
@@ -179,11 +180,11 @@ export function QueueAnalyticsPage() {
                     label={{ value: "Tokens", angle: -90, position: "insideLeft" }}
                   />
                   <Tooltip />
-                  <Bar dataKey="count" name="Tokens">
+                  <Bar dataKey="count" name="Tokens" radius={[6, 6, 0, 0]}>
                     {hourlyData.map((entry) => (
                       <Cell
                         key={entry.hour}
-                        fill={entry.isPeak ? "#0f766e" : "#64748b"}
+                        fill={entry.isPeak ? "#0d9488" : "#64748b"}
                       />
                     ))}
                   </Bar>
@@ -286,7 +287,8 @@ export function QueueAnalyticsPage() {
                     dataKey="cancelled"
                     stackId="a"
                     name="Cancelled"
-                    fill="#b91c1c"
+                    fill="#be123c"
+                    radius={[6, 6, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>

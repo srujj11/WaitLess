@@ -1,6 +1,7 @@
 export function Button({
   children,
   variant = "primary",
+  size = "md",
   fullWidth = false,
   loading = false,
   disabled = false,
@@ -11,6 +12,7 @@ export function Button({
   const classes = [
     "ui-btn",
     `ui-btn--${variant}`,
+    size === "sm" ? "ui-btn--sm" : "",
     fullWidth ? "ui-btn--full" : "",
     className,
   ]

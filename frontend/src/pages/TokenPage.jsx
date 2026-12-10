@@ -163,6 +163,13 @@ export function TokenPage() {
   const isFinished = FINISHED_STATUSES.has(data.status);
   const canCancel = CANCELLABLE_STATUSES.has(data.status);
   const showReconnecting = isBrowserOffline || Boolean(error);
+  const isCalled = data.status === "CALLED";
+  const progressPercent =
+    isCalled || data.status === "SERVING" || data.status === "COMPLETED"
+      ? 100
+      : data.position > 0
+        ? Math.max(12, Math.min(92, Math.round(100 / Math.max(1, data.position))))
+        : 0;
 
   const liveAnnouncement =
     data.status === "CALLED"
@@ -207,14 +214,23 @@ export function TokenPage() {
         />
       )}
 
-      <Card className="token-hero">
-        <p className="ui-hint" style={{ margin: 0 }}>
+      <Card className={`token-hero ${isCalled ? "token-hero--called" : ""}`}>
+        <span className="ui-eyebrow">
           {data.orgName} — {data.queueName}
-        </p>
+        </span>
         <h1 className="token-code" aria-label={`Token ${data.displayCode}`}>
           {data.displayCode}
         </h1>
         <StatusBadge status={data.status} />
+        {!isFinished && data.status !== "SKIPPED" && (
+          <div className="token-progress-track" aria-hidden="true">
+            <div
+              className="token-progress-fill"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        )}
+        <div className="token-divider" aria-hidden="true" />
         <p className="ui-hint" style={{ margin: 0 }}>
           Joined at {formatJoinedTime(data.createdAt)} ·{" "}
           {connectionLabel(connectionMode)}
@@ -254,10 +270,12 @@ export function TokenPage() {
             </Button>
           </div>
           {alerts.enabled && (
-            <label className="row-between" style={{ fontSize: "0.875rem" }}>
+            <label className="row-between" style={{ fontSize: "0.875rem", paddingTop: "0.35rem" }}>
               <span>Warn me when people ahead &le;</span>
               <select
                 aria-label="Alert threshold"
+                className="ui-input"
+                style={{ width: "auto", minHeight: "36px" }}
                 value={alerts.threshold}
                 onChange={(e) => alerts.setThreshold(Number(e.target.value))}
               >

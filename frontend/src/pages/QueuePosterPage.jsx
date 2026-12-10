@@ -81,13 +81,17 @@ export function QueuePosterPage() {
       </div>
 
       <article className="poster-sheet">
-        <p className="ui-hint" style={{ margin: 0, fontWeight: 700 }}>
-          {queue.orgName}
-        </p>
-        <h1 style={{ margin: 0, fontSize: "2.25rem" }}>{queue.name}</h1>
+        <span className="ui-eyebrow">{queue.orgName}</span>
+        <h1 style={{ margin: 0, fontSize: "2.35rem" }}>{queue.name}</h1>
         <p style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600 }}>
           Scan to join the queue — no app needed
         </p>
+
+        <div className="poster-steps" aria-label="How to scan">
+          <span className="ui-badge ui-badge--neutral">1. Open phone camera</span>
+          <span className="ui-badge ui-badge--neutral">2. Point at QR code</span>
+          <span className="ui-badge ui-badge--info">3. Track live turn</span>
+        </div>
 
         <div className="poster-qr-frame" ref={qrWrapRef}>
           <QRCodeCanvas

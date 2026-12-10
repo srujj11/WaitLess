@@ -40,13 +40,19 @@ export function StaffLoginPage() {
         <Toast
           tone="warn"
           title="DEV MODE"
-          message="Local dev authentication is active (no password required). Real Cognito login arrives in Phase 5."
+          message="Local dev authentication is active (no password required). Sign in cleanly as dev-staff-1 to manage seeded queues."
         />
       )}
 
-      <Card>
+      <Card className="ui-card--accent">
         <form className="stack-md" onSubmit={handleSubmit} noValidate>
-          <h1 style={{ margin: 0 }}>Staff Sign In</h1>
+          <div className="stack-sm" style={{ gap: "0.25rem" }}>
+            <span className="ui-eyebrow">Staff Portal</span>
+            <h1 style={{ margin: 0 }}>Staff Sign In</h1>
+            <p className="ui-hint">
+              Manage your queues, call waiting visitors, print QR posters, and view analytics.
+            </p>
+          </div>
           <div className="ui-field">
             <label className="ui-label" htmlFor="staff-id-input">
               {authMode === "dev" ? "Staff user ID" : "Email"}

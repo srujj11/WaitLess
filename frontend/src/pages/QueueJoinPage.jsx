@@ -104,24 +104,34 @@ export function QueueJoinPage() {
 
   return (
     <div className="stack-md">
-      <Card className="stack-md">
+      <Card className="hero-card stack-md">
         <div className="row-between">
-          <div>
-            <p className="ui-hint">{queue.orgName}</p>
+          <div className="stack-sm" style={{ gap: "0.25rem" }}>
+            <span className="ui-eyebrow">{queue.orgName}</span>
             <h1 style={{ margin: 0 }}>{queue.name}</h1>
           </div>
           <StatusBadge status={queue.status} />
         </div>
 
         <div className="stats-grid">
-          <div className="stat-box">
+          <div className="stat-box stat-box--subtle">
             <p className="stat-value">{queue.waitingCount}</p>
             <p className="stat-label">Waiting now</p>
           </div>
-          <div className="stat-box">
+          <div className="stat-box stat-box--subtle">
             <p className="stat-value">~{queue.estimatedWaitMinutes} min</p>
             <p className="stat-label">Estimated wait</p>
           </div>
+        </div>
+
+        <div className="row-between">
+          <span className="ui-hint">Token prefix: {queue.prefix}</span>
+          <Link
+            className="ui-btn ui-btn--ghost ui-btn--sm"
+            to={`/board/${encodeURIComponent(queueId)}`}
+          >
+            View TV display
+          </Link>
         </div>
       </Card>
 

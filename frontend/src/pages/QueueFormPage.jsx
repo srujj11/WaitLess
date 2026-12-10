@@ -263,7 +263,7 @@ export function QueueFormPage() {
             />
           </div>
 
-          <div className="stats-grid">
+          <div className="form-grid-2">
             <div className="ui-field">
               <label className="ui-label" htmlFor="q-prefix">
                 Prefix (1–3 letters)
