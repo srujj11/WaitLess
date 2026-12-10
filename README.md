@@ -74,7 +74,7 @@ cd backend; python -m venv .venv; .\.venv\Scripts\pip install -r requirements-de
 # 2. Install frontend dependencies
 npm --prefix frontend install
 
-# 3. Run full test + lint + build suite (134 backend tests @ ~94% coverage, 45 frontend tests)
+# 3. Run full test + lint + build suite (136 backend tests @ ~94% coverage, 45 frontend tests)
 npm run check
 
 # 4. Start backend dev server with demo clinic + 7-day synthetic [DEMO DATA] analytics
@@ -88,7 +88,7 @@ npm run dev:frontend
 1. Follow [docs/deploy-oidc.md](docs/deploy-oidc.md) to configure AWS GitHub OIDC (`AWS_DEPLOY_ROLE_ARN` repo variable — zero long-lived access keys).
 2. Run `sam build --template-file infra/template.yaml && sam deploy --guided` (or push to `main` once OIDC is configured).
 3. Create your initial staff user in Cognito ([docs/cognito-setup.md](docs/cognito-setup.md)) and verify sender identity in SES (`ap-south-1`).
-4. Run `python scripts/smoke_test.py <ApiUrl> <queueId>` to verify live health. See [docs/teardown.md](docs/teardown.md) for zero-cost cleanup.
+4. Run `python scripts/smoke_test.py --api-url <ApiUrl> --queue-id <queueId>` to verify live health. See [docs/teardown.md](docs/teardown.md) for zero-cost cleanup.
 
 ## Folder Structure
 ```text
@@ -101,7 +101,7 @@ WaitLess/
 │   │   ├── repositories/    # QueueRepository + ConnectionRepository (memory & DynamoDB)
 │   │   ├── handlers/        # Lambda adapters (public, staff, realtime, notifier, sweeper)
 │   │   └── common/          # Auth, JSON logging, http toolkit, broadcaster, wiring
-│   └── tests/               # 134 pytest unit & moto integration tests
+│   └── tests/               # 136 pytest unit & moto integration tests
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/           # Visitor, Staff, TV Board, QR Poster & Analytics views
@@ -115,7 +115,7 @@ WaitLess/
 
 ## Testing & Quality
 ```powershell
-npm run check          # ruff + 134 pytest tests + eslint + 45 vitest tests + vite build
+npm run check          # ruff + 136 pytest tests + eslint + 45 vitest tests + vite build
 ```
 - Backend coverage gate enforced in CI: **>= 85%** (measured locally: **93.85%** across 1,381 statements).
 - Cloud infrastructure validated against SAM schema assertions (`test_sam_template.py`) and `moto` DynamoDB mocks.

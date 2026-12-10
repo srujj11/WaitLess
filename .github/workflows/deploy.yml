@@ -100,7 +100,7 @@ jobs:
         id: smoke
         run: |
           QUEUE_ID="${{ vars.SMOKE_TEST_QUEUE_ID || 'demo-clinic' }}"
-          python scripts/smoke_test.py "${{ steps.stack.outputs.api_url }}" "${QUEUE_ID}"
+          python scripts/smoke_test.py --api-url "${{ steps.stack.outputs.api_url }}" --queue-id "${QUEUE_ID}"
           {
             echo "## Post-Deploy Smoke Test Summary"
             echo "- Stack: \`${{ env.STACK_NAME }}\` (\`${{ env.AWS_REGION }}\`)"
